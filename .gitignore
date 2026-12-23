@@ -1,0 +1,15 @@
+# Xcode
+.DS_Store
+DerivedData/
+*.xcuserstate
+xcuserdata/
+build/
+*.ipa
+*.dSYM
+# Generated from project.yml
+RoadProofly.xcodeproj/
+# Private evidence and device logs
+Evidence/
+*.mp4
+*.mov
+*.log
