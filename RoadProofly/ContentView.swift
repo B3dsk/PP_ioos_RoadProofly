@@ -10,6 +10,7 @@ struct ContentView: View {
     @State private var isImporting = false
     @State private var importMessage: String?
     @State private var showSetup = false
+    @StateObject private var motion = MotionIncidentDetector()
 
     private var isDriving: Bool { store.activeJourneyID != nil }
 
@@ -31,9 +32,11 @@ struct ContentView: View {
                                     if isDriving {
                                         store.stopJourney()
                                         location.stop()
+                                        motion.stop()
                                     } else {
                                         store.startJourney()
                                         location.start()
+                                        if settings.captureMode == CaptureMode.combined.rawValue { motion.start() }
                                     }
                                 }
                                 .buttonStyle(.borderedProminent)
@@ -53,6 +56,18 @@ struct ContentView: View {
                         .tint(.orange)
                         .disabled(!isDriving)
 
+                        if let candidate = motion.candidate {
+                            GroupBox("Senzory zaznamenali možnú udalosť") {
+                                Text(candidate).font(.headline)
+                                Text("Automatické vyhodnotenie je experimentálne a môže byť nepresné.")
+                                    .font(.footnote).foregroundStyle(.secondary)
+                                Button("Potvrdiť a uložiť incident") {
+                                    store.markIncident(location: location.lastLocation, secondsBefore: settings.secondsBefore, secondsAfter: settings.secondsAfter)
+                                    motion.dismissCandidate()
+                                }
+                                Button("Ignorovať") { motion.dismissCandidate() }
+                            }
+                        }
                         GroupBox("Stav") {
                             VStack(alignment: .leading, spacing: 8) {
                                 Label(location.lastLocation == nil ? "GPS: bez aktuálnej polohy" : "GPS: poloha dostupná",
