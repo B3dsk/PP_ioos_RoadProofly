@@ -69,9 +69,13 @@ struct SettingsView: View {
             }
             Section("Palubná kamera") {
                 Picker("Značka", selection: $settings.cameraBrand) {
-                    ForEach(["70mai", "VIOFO", "DDPAI", "Iná"], id: \.self) { Text($0) }
+                    ForEach(CameraCatalog.brands) { brand in
+                        Text(brand.displayName).tag(brand.id)
+                    }
                 }
                 TextField("Model kamery", text: $settings.cameraModel)
+                Text("Podpora videa sa overuje samostatne pre každý model. Dostupnosť značky v zozname neznamená funkčnú integráciu.")
+                    .font(.footnote).foregroundStyle(.secondary)
                 TextField("Wi-Fi názov siete (SSID)", text: $settings.cameraSSID)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
