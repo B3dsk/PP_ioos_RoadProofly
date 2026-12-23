@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import NetworkExtension
+import UniformTypeIdentifiers
 
 enum CaptureMode: String, CaseIterable, Identifiable {
     case manual = "Manuálny"
@@ -56,6 +57,9 @@ final class AppSettings: ObservableObject {
 struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
     @State private var wifiPassword = ""
+    @EnvironmentObject private var store: IncidentStore
+    @State private var selectingBackupFolder = false
+    @State private var backupMessage: String?
 
     var body: some View {
         Form {
@@ -103,6 +107,15 @@ struct SettingsView: View {
                 Text("Retencia a prenosové pravidlá sú zatiaľ uložené nastavenia; automatické mazanie ani prenos nie sú aktívne.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            Section("Zálohovanie a retencia") {
+                Button("Zálohovať databázu a originály") { selectingBackupFolder = true }
+                let candidates = EvidenceMaintenance.retentionCandidates(
+                    incidents: store.incidents, olderThan: settings.retentionDays)
+                LabeledContent("Staršie nechránené incidenty", value: String(candidates.count))
+                Text("Originály sa automaticky nemažú. Záloha vytvorí kópie v zvolenom priečinku.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                if let backupMessage { Text(backupMessage).font(.footnote) }
+            }
             Section("Verzia") {
                 LabeledContent("Aplikácia", value: "RoadProofly DEV")
                 Text("Funkcie vyžadujúce komunikáciu s kamerou alebo spracovanie videa nie sú zatiaľ overené.")
@@ -110,5 +123,19 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Nastavenia")
+        .fileImporter(isPresented: $selectingBackupFolder, allowedContentTypes: [.folder]) { result in
+            switch result {
+            case .success(let folder):
+                do {
+                    let backup = try EvidenceMaintenance.backup(to: folder)
+                    backupMessage = "Záloha vytvorená: " + String(backup.fileCount) + " súborov."
+                } catch {
+                    backupMessage = "Záloha zlyhala: " + error.localizedDescription
+                }
+            case .failure(let error):
+                backupMessage = "Výber priečinka zlyhal: " + error.localizedDescription
+            }
+        }
+
     }
 }
