@@ -82,6 +82,9 @@ struct ContentView: View {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(incident.occurredAt, format: .dateTime.day().month().year().hour().minute().second())
                             .font(.headline)
+                        if !incident.notes.isEmpty {
+                            Text(incident.notes).font(.subheadline)
+                        }
                         Text(incident.status.rawValue)
                             .foregroundStyle(.secondary)
                         if let hash = incident.videoSHA256 {
@@ -132,6 +135,26 @@ struct ContentView: View {
                 }
             }
             .tabItem { Label("Incidenty", systemImage: "list.bullet.rectangle") }
+
+            NavigationStack {
+                List(store.journeys) { journey in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(journey.startedAt, format: .dateTime.day().month().year().hour().minute())
+                            .font(.headline)
+                        Text(journey.endedAt == nil ? "Neukončená jazda" : "Ukončená jazda")
+                            .foregroundStyle(.secondary)
+                        Text("Incidenty: \(store.incidents.filter { $0.journeyID == journey.id }.count)")
+                            .font(.caption)
+                    }
+                }
+                .overlay {
+                    if store.journeys.isEmpty {
+                        ContentUnavailableView("Žiadne uložené jazdy", systemImage: "car")
+                    }
+                }
+                .navigationTitle("História jázd")
+            }
+            .tabItem { Label("Jazdy", systemImage: "clock.arrow.circlepath") }
         }
     }
 }
