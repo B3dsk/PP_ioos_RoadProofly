@@ -1,0 +1,36 @@
+name: RoadProofly
+options:
+  bundleIdPrefix: sk.b3d
+settings:
+  base:
+    SWIFT_VERSION: 5.9
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  RoadProofly:
+    type: application
+    platform: iOS
+    sources:
+      - path: RoadProofly
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: sk.b3d.roadproofly
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "RoadProofly používa polohu na zaznamenanie miesta dopravného incidentu."
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
+        ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+        CODE_SIGNING_ALLOWED: NO
+  RoadProoflyTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: RoadProoflyTests
+    dependencies:
+      - target: RoadProofly
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
