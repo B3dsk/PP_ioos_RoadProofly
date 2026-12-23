@@ -8,6 +8,10 @@ struct IncidentDetailView: View {
 
     @State private var draftNotes = ""
     @State private var showVideo = false
+    @State private var exportURL: URL?
+    @State private var exportError: String?
+    @State private var eventOffset = 20.0
+    @State private var isExporting = false
 
     private var incident: RoadIncident? {
         store.incidents.first { $0.id == incidentID }
@@ -41,6 +45,37 @@ struct IncidentDetailView: View {
                     } else {
                         ContentUnavailableView("Poloha nezaznamenaná", systemImage: "location.slash")
                     }
+                }
+
+                Section("Export a report") {
+                    Button("Vytvoriť PDF report") {
+                        do { exportURL = try IncidentExportService.makePDF(incident: incident) }
+                        catch { exportError = error.localizedDescription }
+                    }
+                    if incident.videoFileName != nil {
+                        Text("Čas udalosti v zdrojovom videu (sekundy od začiatku)")
+                            .font(.footnote)
+                        TextField("Sekundy", value: $eventOffset, format: .number)
+                            .keyboardType(.decimalPad)
+                        Button(isExporting ? "Spracúva sa…" : "Vytvoriť klip ± interval") {
+                            isExporting = true
+                            Task {
+                                do { exportURL = try await IncidentExportService.exportClip(incident: incident, eventOffsetSeconds: eventOffset) }
+                                catch { exportError = error.localizedDescription }
+                                isExporting = false
+                            }
+                        }
+                        .disabled(isExporting)
+                        Text("Čas udalosti musíš zatiaľ zadať ručne. Aplikácia nepozná časové zarovnanie kamery.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    if let exportURL {
+                        ShareLink(item: exportURL) {
+                            Label("Exportovať pripravený súbor", systemImage: "square.and.arrow.up")
+                        }
+                        Text(exportURL.lastPathComponent).font(.caption)
+                    }
+                    if let exportError { Text(exportError).foregroundStyle(.red) }
                 }
 
                 Section("Ochrana záznamu") {
