@@ -24,7 +24,7 @@ struct RoadIncident: Identifiable, Codable {
     var requestedSecondsAfter: Int?
     var isProtected: Bool?
 
-    init(journeyID: UUID, location: CLLocation?) {
+    init(journeyID: UUID, location: CLLocation?, secondsBefore: Int = 20, secondsAfter: Int = 20) {
         self.id = UUID()
         self.journeyID = journeyID
         self.occurredAt = Date()
@@ -37,8 +37,8 @@ struct RoadIncident: Identifiable, Codable {
         self.videoSHA256 = nil
         self.videoByteCount = nil
         self.notes = ""
-        self.requestedSecondsBefore = 20
-        self.requestedSecondsAfter = 20
+        self.requestedSecondsBefore = secondsBefore
+        self.requestedSecondsAfter = secondsAfter
         self.isProtected = false
     }
 }
@@ -99,9 +99,9 @@ final class IncidentStore: ObservableObject {
         persist()
     }
 
-    func markIncident(location: CLLocation?) {
+    func markIncident(location: CLLocation?, secondsBefore: Int = 20, secondsAfter: Int = 20) {
         guard let journeyID = activeJourneyID else { return }
-        let incident = RoadIncident(journeyID: journeyID, location: location)
+        let incident = RoadIncident(journeyID: journeyID, location: location, secondsBefore: secondsBefore, secondsAfter: secondsAfter)
         incidents.insert(incident, at: 0)
         persist()
     }
