@@ -42,6 +42,14 @@ struct EvidenceArchive {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
         // The fixed destination name makes repeated imports idempotent.
+        let originals = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("original.") }
+        if let existing = originals.first {
+            let hash = try sha256(url: source)
+            guard try sha256(url: existing) == hash else { throw ArchiveError.conflictingExistingFile }
+            return ArchivedEvidence(incidentID: incidentID, originalFileName: existing.lastPathComponent,
+                                    byteCount: try fileSize(existing), sha256: hash, importedAt: Date())
+        }
         let destination = folder.appendingPathComponent("original." + source.pathExtension.lowercased())
         let sourceHash = try sha256(url: source)
         let sourceSize = try fileSize(source)
