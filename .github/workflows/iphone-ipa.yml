@@ -1,0 +1,37 @@
+name: iPhone unsigned IPA (Sideloadly)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'RoadProofly/**'
+      - 'project.yml'
+      - '.github/workflows/iphone-ipa.yml'
+jobs:
+  iphone-ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate iOS project
+        run: xcodegen generate
+      - name: Build unsigned iPhone app
+        run: |
+          xcodebuild -project RoadProofly.xcodeproj \
+            -scheme RoadProofly -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/RoadProofly.app Payload/
+          /usr/bin/zip -qr RoadProofly-DEV-unsigned.ipa Payload
+          unzip -t RoadProofly-DEV-unsigned.ipa
+      - name: Upload IPA for Sideloadly
+        uses: actions/upload-artifact@v4
+        with:
+          name: RoadProofly-iPhone-DEV-unsigned-IPA
+          path: RoadProofly-DEV-unsigned.ipa
+          retention-days: 7
