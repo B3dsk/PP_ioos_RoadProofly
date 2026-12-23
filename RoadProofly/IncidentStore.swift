@@ -37,10 +37,22 @@ struct RoadIncident: Identifiable, Codable {
     }
 }
 
+struct RoadJourney: Identifiable, Codable {
+    let id: UUID
+    let startedAt: Date
+    var endedAt: Date?
+}
+
+private struct RoadStoreSnapshot: Codable {
+    var incidents: [RoadIncident]
+    var journeys: [RoadJourney]
+}
+
 @MainActor
 final class IncidentStore: ObservableObject {
     @Published private(set) var incidents: [RoadIncident] = []
     @Published private(set) var activeJourneyID: UUID?
+    @Published private(set) var journeys: [RoadJourney] = []
     @Published private(set) var storageError: String?
 
     private let fileURL: URL
@@ -54,11 +66,25 @@ final class IncidentStore: ObservableObject {
 
     func startJourney() {
         guard activeJourneyID == nil else { return }
-        activeJourneyID = UUID()
+        let journey = RoadJourney(id: UUID(), startedAt: Date(), endedAt: nil)
+        journeys.insert(journey, at: 0)
+        activeJourneyID = journey.id
+        persist()
     }
 
     func stopJourney() {
+        guard let id = activeJourneyID else { return }
+        if let index = journeys.firstIndex(where: { $0.id == id }) {
+            journeys[index].endedAt = Date()
+        }
         activeJourneyID = nil
+        persist()
+    }
+
+    func updateNotes(_ notes: String, incidentID: UUID) {
+        guard let index = incidents.firstIndex(where: { $0.id == incidentID }) else { return }
+        incidents[index].notes = notes
+        persist()
     }
 
     func markIncident(location: CLLocation?) {
@@ -88,7 +114,18 @@ final class IncidentStore: ObservableObject {
     private func load() {
         guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
         do {
-            incidents = try JSONDecoder().decode([RoadIncident].self, from: Data(contentsOf: fileURL))
+            let data = try Data(contentsOf: fileURL)
+            let decoder = JSONDecoder()
+            if let snapshot = try? decoder.decode(RoadStoreSnapshot.self, from: data) {
+                incidents = snapshot.incidents
+                journeys = snapshot.journeys
+            } else {
+                // Migration from the original incidents-only JSON format.
+                incidents = try decoder.decode([RoadIncident].self, from: data)
+                journeys = []
+            }
+            // Never silently resume a drive after process termination.
+            activeJourneyID = nil
         } catch {
             storageError = "Nepodarilo sa načítať uložené incidenty: \(error.localizedDescription)"
         }
@@ -96,7 +133,7 @@ final class IncidentStore: ObservableObject {
 
     private func persist() {
         do {
-            let data = try JSONEncoder().encode(incidents)
+            let data = try JSONEncoder().encode(RoadStoreSnapshot(incidents: incidents, journeys: journeys))
             try data.write(to: fileURL, options: [.atomic, .completeFileProtectionUnlessOpen])
             storageError = nil
         } catch {
