@@ -17,6 +17,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: sk.b3d.roadproofly
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking: YES
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: "RoadProofly potrebuje lokálnu sieť na komunikáciu s kamerou."
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "RoadProofly používa polohu na zaznamenanie miesta dopravného incidentu."
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
