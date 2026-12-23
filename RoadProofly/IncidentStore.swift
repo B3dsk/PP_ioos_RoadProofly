@@ -87,6 +87,30 @@ final class IncidentStore: ObservableObject {
         persist()
     }
 
+    /// Explicit DEV cleanup. Protected incidents require unprotecting first.
+    /// The original is removed only after the updated database was persisted.
+    func deleteIncident(_ id: UUID) throws {
+        guard let index = incidents.firstIndex(where: { $0.id == id }) else { return }
+        guard incidents[index].isProtected != true else {
+            throw NSError(domain: "RoadProofly.Storage", code: 2,
+                          userInfo: [NSLocalizedDescriptionKey: "Chránený incident najprv odomkni v detaile."])
+        }
+        let previous = incidents
+        incidents.remove(at: index)
+        persist()
+        if let storageError {
+            incidents = previous
+            throw NSError(domain: "RoadProofly.Storage", code: 3,
+                          userInfo: [NSLocalizedDescriptionKey: storageError])
+        }
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let folder = support.appendingPathComponent("Evidence", isDirectory: true)
+            .appendingPathComponent(id.uuidString, isDirectory: true)
+        if FileManager.default.fileExists(atPath: folder.path) {
+            try FileManager.default.removeItem(at: folder)
+        }
+    }
+
     func updateProtection(_ protected: Bool, incidentID: UUID) {
         guard let index = incidents.firstIndex(where: { $0.id == incidentID }) else { return }
         incidents[index].isProtected = protected
