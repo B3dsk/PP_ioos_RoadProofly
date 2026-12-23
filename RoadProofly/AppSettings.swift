@@ -1,0 +1,110 @@
+import Foundation
+import SwiftUI
+import NetworkExtension
+
+enum CaptureMode: String, CaseIterable, Identifiable {
+    case manual = "Manuálny"
+    case combined = "Kombinovaný"
+    case camera = "Wi-Fi kamera"
+    var id: String { rawValue }
+}
+
+@MainActor
+final class AppSettings: ObservableObject {
+    @AppStorage("setupComplete") var setupComplete = false
+    @AppStorage("captureMode") var captureMode = CaptureMode.combined.rawValue
+    @AppStorage("cameraBrand") var cameraBrand = "70mai"
+    @AppStorage("cameraModel") var cameraModel = "3K"
+    @AppStorage("cameraSSID") var cameraSSID = ""
+    @AppStorage("retentionDays") var retentionDays = 30
+    @AppStorage("secondsBefore") var secondsBefore = 20
+    @AppStorage("secondsAfter") var secondsAfter = 20
+    @AppStorage("allowCellularTransfer") var allowCellularTransfer = false
+    @AppStorage("redactBeforeSharing") var redactBeforeSharing = true
+    @Published var connectionMessage = "Pripojenie neoverené"
+
+    func joinCameraWiFi(password: String) {
+        let ssid = cameraSSID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !ssid.isEmpty else {
+            connectionMessage = "Zadaj názov Wi-Fi siete kamery (SSID)."
+            return
+        }
+        let configuration: NEHotspotConfiguration
+        if password.isEmpty {
+            configuration = NEHotspotConfiguration(ssid: ssid)
+        } else {
+            guard password.utf8.count >= 8 else {
+                connectionMessage = "Heslo WPA/WPA2 musí mať aspoň 8 znakov."
+                return
+            }
+            configuration = NEHotspotConfiguration(ssid: ssid, passphrase: password, isWEP: false)
+        }
+        configuration.joinOnce = false
+        connectionMessage = "Žiadosť o pripojenie odoslaná…"
+        NEHotspotConfigurationManager.shared.apply(configuration) { [weak self] error in
+            Task { @MainActor in
+                if let error {
+                    self?.connectionMessage = "Pripojenie Wi-Fi: \(error.localizedDescription)"
+                } else {
+                    self?.connectionMessage = "iOS prijal žiadosť o Wi-Fi. Komunikácia s kamerou zatiaľ NIE JE overená."
+                }
+            }
+        }
+    }
+}
+
+struct SettingsView: View {
+    @EnvironmentObject private var settings: AppSettings
+    @State private var wifiPassword = ""
+
+    var body: some View {
+        Form {
+            Section("Prvé nastavenie") {
+                Picker("Režim", selection: $settings.captureMode) {
+                    ForEach(CaptureMode.allCases) { mode in
+                        Text(mode.rawValue).tag(mode.rawValue)
+                    }
+                }
+                Toggle("Úvodné nastavenie dokončené", isOn: $settings.setupComplete)
+            }
+            Section("Palubná kamera") {
+                Picker("Značka", selection: $settings.cameraBrand) {
+                    ForEach(["70mai", "VIOFO", "DDPAI", "Iná"], id: \.self) { Text($0) }
+                }
+                TextField("Model kamery", text: $settings.cameraModel)
+                TextField("Wi-Fi názov siete (SSID)", text: $settings.cameraSSID)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                SecureField("Heslo Wi-Fi kamery", text: $wifiPassword)
+                Button("Pripojiť k Wi-Fi kamery") {
+                    settings.joinCameraWiFi(password: wifiPassword)
+                    wifiPassword = ""
+                }
+                Text(settings.connectionMessage)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Text("Pripojenie k Wi-Fi neznamená prístup k videám. Rozhranie 70mai sa musí overiť na konkrétnej kamere.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Incidentné klipy") {
+                Stepper("Pred udalosťou: \(settings.secondsBefore) s", value: $settings.secondsBefore, in: 5...120, step: 5)
+                Stepper("Po udalosti: \(settings.secondsAfter) s", value: $settings.secondsAfter, in: 5...120, step: 5)
+                Text("Interval sa eviduje. Automatické získanie a strih videa ešte nie sú dostupné.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Úložisko a súkromie") {
+                Stepper("Uchovávanie: \(settings.retentionDays) dní", value: $settings.retentionDays, in: 1...365)
+                Toggle("Vyžadovať anonymizáciu pred zdieľaním", isOn: $settings.redactBeforeSharing)
+                Toggle("Povoliť mobilné dáta na prenos", isOn: $settings.allowCellularTransfer)
+                Text("Retencia a prenosové pravidlá sú zatiaľ uložené nastavenia; automatické mazanie ani prenos nie sú aktívne.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Verzia") {
+                LabeledContent("Aplikácia", value: "RoadProofly DEV")
+                Text("Funkcie vyžadujúce komunikáciu s kamerou alebo spracovanie videa nie sú zatiaľ overené.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Nastavenia")
+    }
+}
