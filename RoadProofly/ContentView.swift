@@ -85,7 +85,7 @@ struct ContentView: View {
                         Text(incident.status.rawValue)
                             .foregroundStyle(.secondary)
                         if let hash = incident.videoSHA256 {
-                            Text("SHA-256: " + hash.prefix(16) + "…")
+                            Text("SHA-256: " + String(hash.prefix(16)) + "…")
                                 .font(.caption2.monospaced())
                                 .foregroundStyle(.secondary)
                         }
