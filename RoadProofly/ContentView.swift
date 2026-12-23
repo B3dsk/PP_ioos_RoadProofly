@@ -9,6 +9,8 @@ struct ContentView: View {
     @State private var selectedIncidentID: UUID?
     @State private var isImporting = false
     @State private var importMessage: String?
+    @State private var deleteTarget: UUID?
+    @State private var deleteMessage: String?
     @State private var showSetup = false
     @StateObject private var motion = MotionIncidentDetector()
 
@@ -109,6 +111,12 @@ struct ContentView: View {
                                 .font(.caption2.monospaced())
                                 .foregroundStyle(.secondary)
                         }
+                        Button(role: .destructive) {
+                            deleteTarget = incident.id
+                        } label: {
+                            Label("Zmazať testovací incident", systemImage: "trash")
+                        }
+                        .disabled(incident.isProtected == true)
                         NavigationLink("Detail, mapa a poznámky") {
                             IncidentDetailView(incidentID: incident.id)
                         }
@@ -126,6 +134,29 @@ struct ContentView: View {
                     if store.incidents.isEmpty {
                         ContentUnavailableView("Zatiaľ žiadne incidenty", systemImage: "tray")
                     }
+                }
+                .confirmationDialog("Naozaj zmazať incident?", isPresented: Binding(
+                    get: { deleteTarget != nil },
+                    set: { if !$0 { deleteTarget = nil } }
+                ), titleVisibility: .visible) {
+                    Button("Zmazať incident aj uložené video", role: .destructive) {
+                        if let id = deleteTarget {
+                            do { try store.deleteIncident(id) }
+                            catch { deleteMessage = error.localizedDescription }
+                        }
+                        deleteTarget = nil
+                    }
+                    Button("Zrušiť", role: .cancel) { deleteTarget = nil }
+                } message: {
+                    Text("Zmaže záznam a jeho originál uložený v RoadProofly. Súbory v kamere ani vo Fotkách sa nezmažú.")
+                }
+                .alert("Mazanie incidentu", isPresented: Binding(
+                    get: { deleteMessage != nil },
+                    set: { if !$0 { deleteMessage = nil } }
+                )) {
+                    Button("OK") { deleteMessage = nil }
+                } message: {
+                    Text(deleteMessage ?? "")
                 }
                 .navigationTitle("Incidenty")
                 .fileImporter(isPresented: $isImporting,
