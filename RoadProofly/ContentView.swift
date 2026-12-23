@@ -1,0 +1,96 @@
+import SwiftUI
+
+struct ContentView: View {
+    @EnvironmentObject private var store: IncidentStore
+    @EnvironmentObject private var location: LocationTracker
+
+    private var isDriving: Bool { store.activeJourneyID != nil }
+
+    var body: some View {
+        TabView {
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        Label("RoadProofly", systemImage: "shield.lefthalf.filled")
+                            .font(.largeTitle.bold())
+                        Text("DEV 0.1 · Lokálna evidencia incidentov")
+                            .foregroundStyle(.secondary)
+
+                        GroupBox("Jazda") {
+                            VStack(spacing: 12) {
+                                Label(isDriving ? "Jazda aktívna" : "Jazda nie je spustená",
+                                      systemImage: isDriving ? "car.fill" : "car")
+                                Button(isDriving ? "Ukončiť jazdu" : "Spustiť jazdu") {
+                                    if isDriving {
+                                        store.stopJourney()
+                                        location.stop()
+                                    } else {
+                                        store.startJourney()
+                                        location.start()
+                                    }
+                                }
+                                .buttonStyle(.borderedProminent)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(8)
+                        }
+
+                        Button {
+                            store.markIncident(location: location.lastLocation)
+                        } label: {
+                            Label("OZNAČIŤ INCIDENT", systemImage: "exclamationmark.triangle.fill")
+                                .font(.title3.bold())
+                                .frame(maxWidth: .infinity, minHeight: 100)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.orange)
+                        .disabled(!isDriving)
+
+                        GroupBox("Stav") {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Label(location.lastLocation == nil ? "GPS: bez aktuálnej polohy" : "GPS: poloha dostupná",
+                                      systemImage: "location")
+                                Label("Kamera: nepripojená (integrácia plánovaná)", systemImage: "wifi.slash")
+                                Label("Incidenty: \(store.incidents.count)", systemImage: "tray.full")
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+
+                        if let error = store.storageError {
+                            Text(error).foregroundStyle(.red)
+                        }
+                        if let error = location.locationError {
+                            Text("GPS: \(error)").foregroundStyle(.secondary)
+                        }
+                        Text("Upozornenie: funkcie na pozadí a 70mai zatiaľ nie sú implementované. Počas jazdy nemanipulujte s telefónom.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding()
+                }
+                .navigationTitle("Jazda")
+            }
+            .tabItem { Label("Jazda", systemImage: "car") }
+
+            NavigationStack {
+                List(store.incidents) { incident in
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(incident.occurredAt, format: .dateTime.day().month().year().hour().minute().second())
+                            .font(.headline)
+                        Text(incident.status.rawValue)
+                            .foregroundStyle(.secondary)
+                        Text(incident.latitude.map { String(format: "GPS: %.5f, %.5f", $0, incident.longitude ?? 0) } ?? "GPS: nezaznamenané")
+                            .font(.caption)
+                    }
+                }
+                .overlay {
+                    if store.incidents.isEmpty {
+                        ContentUnavailableView("Zatiaľ žiadne incidenty", systemImage: "tray")
+                    }
+                }
+                .navigationTitle("Incidenty")
+            }
+            .tabItem { Label("Incidenty", systemImage: "list.bullet.rectangle") }
+        }
+    }
+}
