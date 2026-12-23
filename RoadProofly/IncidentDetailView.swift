@@ -73,7 +73,12 @@ struct IncidentDetailView: View {
                         ShareLink(item: exportURL) {
                             Label("Exportovať pripravený súbor", systemImage: "square.and.arrow.up")
                         }
+                        .disabled(store.activeJourneyID != nil)
                         Text(exportURL.lastPathComponent).font(.caption)
+                        if store.activeJourneyID != nil {
+                            Text("Zdieľanie je počas aktívnej jazdy zablokované.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
                     }
                     if let exportError { Text(exportError).foregroundStyle(.red) }
                 }
