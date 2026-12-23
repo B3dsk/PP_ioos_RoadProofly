@@ -1,8 +1,13 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ContentView: View {
     @EnvironmentObject private var store: IncidentStore
     @EnvironmentObject private var location: LocationTracker
+
+    @State private var selectedIncidentID: UUID?
+    @State private var isImporting = false
+    @State private var importMessage: String?
 
     private var isDriving: Bool { store.activeJourneyID != nil }
 
@@ -79,6 +84,17 @@ struct ContentView: View {
                             .font(.headline)
                         Text(incident.status.rawValue)
                             .foregroundStyle(.secondary)
+                        if let hash = incident.videoSHA256 {
+                            Text("SHA-256: " + hash.prefix(16) + "…")
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(.secondary)
+                        }
+                        Button("Priradiť originálne video") {
+                            selectedIncidentID = incident.id
+                            isImporting = true
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityLabel("Importovať video k incidentu")
                         Text(incident.latitude.map { String(format: "GPS: %.5f, %.5f", $0, incident.longitude ?? 0) } ?? "GPS: nezaznamenané")
                             .font(.caption)
                     }
@@ -89,6 +105,31 @@ struct ContentView: View {
                     }
                 }
                 .navigationTitle("Incidenty")
+                .fileImporter(isPresented: $isImporting,
+                              allowedContentTypes: [.movie, .mpeg4Movie],
+                              allowsMultipleSelection: false) { result in
+                    guard let id = selectedIncidentID else { return }
+                    switch result {
+                    case .success(let urls):
+                        guard let url = urls.first else { return }
+                        do {
+                            try store.attachVideo(from: url, to: id)
+                            importMessage = "Originál bol skopírovaný a overený."
+                        } catch {
+                            importMessage = "Import zlyhal: " + error.localizedDescription
+                        }
+                    case .failure(let error):
+                        importMessage = "Výber videa zlyhal: " + error.localizedDescription
+                    }
+                }
+                .alert("Import videa", isPresented: Binding(
+                    get: { importMessage != nil },
+                    set: { if !$0 { importMessage = nil } }
+                )) {
+                    Button("OK") { importMessage = nil }
+                } message: {
+                    Text(importMessage ?? "")
+                }
             }
             .tabItem { Label("Incidenty", systemImage: "list.bullet.rectangle") }
         }
