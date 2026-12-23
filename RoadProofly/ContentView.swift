@@ -9,6 +9,7 @@ struct ContentView: View {
     @State private var selectedIncidentID: UUID?
     @State private var isImporting = false
     @State private var importMessage: String?
+    @State private var showSetup = false
 
     private var isDriving: Bool { store.activeJourneyID != nil }
 
@@ -42,7 +43,7 @@ struct ContentView: View {
                         }
 
                         Button {
-                            store.markIncident(location: location.lastLocation)
+                            store.markIncident(location: location.lastLocation, secondsBefore: settings.secondsBefore, secondsAfter: settings.secondsAfter)
                         } label: {
                             Label("OZNAČIŤ INCIDENT", systemImage: "exclamationmark.triangle.fill")
                                 .font(.title3.bold())
@@ -162,6 +163,20 @@ struct ContentView: View {
 
             NavigationStack { SettingsView() }
                 .tabItem { Label("Nastavenia", systemImage: "gearshape") }
+        }
+        .onAppear { showSetup = !settings.setupComplete }
+        .sheet(isPresented: $showSetup) {
+            NavigationStack {
+                SettingsView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Dokončiť") {
+                                settings.setupComplete = true
+                                showSetup = false
+                            }
+                        }
+                    }
+            }
         }
     }
 }
