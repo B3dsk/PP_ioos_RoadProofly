@@ -17,6 +17,8 @@ struct RoadIncident: Identifiable, Codable {
     let source: String
     var status: IncidentStatus
     var videoFileName: String?
+    var videoSHA256: String?
+    var videoByteCount: Int64?
     var notes: String
 
     init(journeyID: UUID, location: CLLocation?) {
@@ -29,6 +31,8 @@ struct RoadIncident: Identifiable, Codable {
         self.source = "Manuálne"
         self.status = .waitingForVideo
         self.videoFileName = nil
+        self.videoSHA256 = nil
+        self.videoByteCount = nil
         self.notes = ""
     }
 }
@@ -62,6 +66,23 @@ final class IncidentStore: ObservableObject {
         let incident = RoadIncident(journeyID: journeyID, location: location)
         incidents.insert(incident, at: 0)
         persist()
+    }
+
+    func attachVideo(from source: URL, to incidentID: UUID) throws {
+        guard let index = incidents.firstIndex(where: { $0.id == incidentID }) else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let archive = try EvidenceArchive()
+        let evidence = try archive.importOriginal(from: source, incidentID: incidentID)
+        incidents[index].videoFileName = evidence.originalFileName
+        incidents[index].videoSHA256 = evidence.sha256
+        incidents[index].videoByteCount = evidence.byteCount
+        incidents[index].status = .imported
+        persist()
+        if let storageError {
+            throw NSError(domain: "RoadProofly.Storage", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: storageError])
+        }
     }
 
     private func load() {
