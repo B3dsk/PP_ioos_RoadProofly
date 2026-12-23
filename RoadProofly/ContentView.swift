@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @EnvironmentObject private var store: IncidentStore
     @EnvironmentObject private var location: LocationTracker
+    @EnvironmentObject private var settings: AppSettings
 
     @State private var selectedIncidentID: UUID?
     @State private var isImporting = false
@@ -55,7 +56,7 @@ struct ContentView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 Label(location.lastLocation == nil ? "GPS: bez aktuálnej polohy" : "GPS: poloha dostupná",
                                       systemImage: "location")
-                                Label("Kamera: nepripojená (integrácia plánovaná)", systemImage: "wifi.slash")
+                                Label("Kamera: " + settings.connectionMessage, systemImage: "wifi")
                                 Label("Incidenty: \(store.incidents.count)", systemImage: "tray.full")
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -158,6 +159,9 @@ struct ContentView: View {
                 .navigationTitle("História jázd")
             }
             .tabItem { Label("Jazdy", systemImage: "clock.arrow.circlepath") }
+
+            NavigationStack { SettingsView() }
+                .tabItem { Label("Nastavenia", systemImage: "gearshape") }
         }
     }
 }
