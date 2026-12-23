@@ -17,6 +17,7 @@ final class AppSettings: ObservableObject {
     @AppStorage("cameraBrand") var cameraBrand = "70mai"
     @AppStorage("cameraModel") var cameraModel = "3K"
     @AppStorage("cameraSSID") var cameraSSID = ""
+    @AppStorage("cameraManifestURL") var cameraManifestURL = ""
     @AppStorage("retentionDays") var retentionDays = 30
     @AppStorage("secondsBefore") var secondsBefore = 20
     @AppStorage("secondsAfter") var secondsAfter = 20
@@ -60,6 +61,8 @@ struct SettingsView: View {
     @EnvironmentObject private var store: IncidentStore
     @State private var selectingBackupFolder = false
     @State private var backupMessage: String?
+    @State private var cameraRecordings: [CameraRecording] = []
+    @State private var cameraBusy = false
 
     var body: some View {
         Form {
@@ -92,6 +95,50 @@ struct SettingsView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Text("Pripojenie k Wi-Fi neznamená prístup k videám. Rozhranie 70mai sa musí overiť na konkrétnej kamere.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("HTTP rozhranie kamery – pokročilé") {
+                TextField("URL JSON zoznamu nahrávok", text: $settings.cameraManifestURL)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .keyboardType(.URL)
+                Button(cameraBusy ? "Načítavam…" : "Overiť a načítať nahrávky") {
+                    cameraBusy = true
+                    Task {
+                        defer { cameraBusy = false }
+                        do {
+                            guard let url = URL(string: settings.cameraManifestURL) else {
+                                throw CameraHTTPError.invalidEndpoint
+                            }
+                            cameraRecordings = try await CameraHTTPService.list(manifestURL: url)
+                            settings.connectionMessage = "HTTP odpoveď overená: " + String(cameraRecordings.count) + " nahrávok"
+                        } catch {
+                            settings.connectionMessage = "HTTP rozhranie: " + error.localizedDescription
+                        }
+                    }
+                }
+                .disabled(cameraBusy)
+                ForEach(cameraRecordings) { recording in
+                    VStack(alignment: .leading) {
+                        Text(recording.name ?? recording.id)
+                        Button("Stiahnuť a priradiť k poslednému incidentu") {
+                            guard let incident = store.incidents.first else { return }
+                            cameraBusy = true
+                            Task {
+                                defer { cameraBusy = false }
+                                do {
+                                    let file = try await CameraHTTPService.download(recording)
+                                    defer { try? FileManager.default.removeItem(at: file) }
+                                    try store.attachVideo(from: file, to: incident.id)
+                                    settings.connectionMessage = "Video uložené k incidentu " + incident.id.uuidString
+                                } catch {
+                                    settings.connectionMessage = "Prenos zlyhal: " + error.localizedDescription
+                                }
+                            }
+                        }
+                        .disabled(cameraBusy || store.incidents.isEmpty)
+                    }
+                }
+                Text("Funguje iba s kamerou alebo lokálnym adaptérom poskytujúcim JSON manifest. Samotné značky 70mai/VIOFO a ďalšie toto rozhranie automaticky nepodporujú. Prenos spúšťaj po zastavení.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section("Incidentné klipy") {
