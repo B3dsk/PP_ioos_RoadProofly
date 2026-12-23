@@ -1,12 +1,9 @@
 name: iPhone unsigned IPA (Sideloadly)
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'RoadProofly/**'
-      - 'project.yml'
-      - '.github/workflows/iphone-ipa.yml'
+concurrency:
+  group: roadproofly-iphone-ipa
+  cancel-in-progress: true
 jobs:
   iphone-ipa:
     runs-on: macos-15-intel
