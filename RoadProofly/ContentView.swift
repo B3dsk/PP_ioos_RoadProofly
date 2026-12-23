@@ -92,6 +92,9 @@ struct ContentView: View {
                                 .font(.caption2.monospaced())
                                 .foregroundStyle(.secondary)
                         }
+                        NavigationLink("Detail, mapa a poznámky") {
+                            IncidentDetailView(incidentID: incident.id)
+                        }
                         Button("Priradiť originálne video") {
                             selectedIncidentID = incident.id
                             isImporting = true
