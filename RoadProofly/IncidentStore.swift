@@ -20,6 +20,9 @@ struct RoadIncident: Identifiable, Codable {
     var videoSHA256: String?
     var videoByteCount: Int64?
     var notes: String
+    var requestedSecondsBefore: Int?
+    var requestedSecondsAfter: Int?
+    var isProtected: Bool?
 
     init(journeyID: UUID, location: CLLocation?) {
         self.id = UUID()
@@ -34,6 +37,9 @@ struct RoadIncident: Identifiable, Codable {
         self.videoSHA256 = nil
         self.videoByteCount = nil
         self.notes = ""
+        self.requestedSecondsBefore = 20
+        self.requestedSecondsAfter = 20
+        self.isProtected = false
     }
 }
 
@@ -78,6 +84,12 @@ final class IncidentStore: ObservableObject {
             journeys[index].endedAt = Date()
         }
         activeJourneyID = nil
+        persist()
+    }
+
+    func updateProtection(_ protected: Bool, incidentID: UUID) {
+        guard let index = incidents.firstIndex(where: { $0.id == incidentID }) else { return }
+        incidents[index].isProtected = protected
         persist()
     }
 
