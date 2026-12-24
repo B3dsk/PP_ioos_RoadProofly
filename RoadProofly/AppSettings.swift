@@ -83,6 +83,7 @@ struct SettingsView: View {
     @State private var backupMessage: String?
     @State private var cameraRecordings: [CameraRecording] = []
     @State private var cameraBusy = false
+    @StateObject private var bluetooth = BluetoothCameraDiscovery()
 
     var body: some View {
         Form {
@@ -148,6 +149,21 @@ struct SettingsView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Text("Pripojenie k Wi-Fi neznamená prístup k videám. Rozhranie 70mai sa musí overiť na konkrétnej kamere.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Bluetooth zariadenia") {
+                Button(bluetooth.scanning ? "Zastaviť hľadanie" : "Vyhľadať Bluetooth LE zariadenia") {
+                    if bluetooth.scanning { bluetooth.stop() } else { bluetooth.begin() }
+                }
+                Text(bluetooth.status).font(.footnote).foregroundStyle(.secondary)
+                ForEach(bluetooth.devices) { device in
+                    VStack(alignment: .leading) {
+                        Text(device.name)
+                        Text("Signál: " + String(device.rssi) + " dBm")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Text("iOS nedovoľuje vypísať všetky systémovo spárované zariadenia. Zobrazené sú dostupné Bluetooth LE zariadenia. Ich nájdenie ešte neznamená kompatibilitu ani prístup k videu.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section("HTTP rozhranie kamery – pokročilé") {
