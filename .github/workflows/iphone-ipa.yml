@@ -1,5 +1,5 @@
 name: iPhone unsigned IPA (Sideloadly)
-# DEV build: app icon and GitHub update checker
+# DEV build: fix incident delete gesture and confirmation
 on:
   workflow_dispatch:
   push:
