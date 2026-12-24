@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import PhotosUI
 
 struct ContentView: View {
     @EnvironmentObject private var store: IncidentStore
@@ -8,6 +9,8 @@ struct ContentView: View {
 
     @State private var selectedIncidentID: UUID?
     @State private var isImporting = false
+    @State private var selectedPhotoVideo: PhotosPickerItem?
+    @State private var photoImportBusy = false
     @State private var importMessage: String?
     @State private var deleteTarget: UUID?
     @State private var deleteMessage: String?
@@ -126,6 +129,31 @@ struct ContentView: View {
                         }
                         .buttonStyle(.bordered)
                         .accessibilityLabel("Importovať video k incidentu")
+                        PhotosPicker(selection: $selectedPhotoVideo, matching: .videos) {
+                            Label("Priradiť video z Fotiek", systemImage: "photo.on.rectangle")
+                        }
+                        .disabled(photoImportBusy)
+                        .onChange(of: selectedPhotoVideo) { _, item in
+                            guard let item else { return }
+                            selectedIncidentID = incident.id
+                            photoImportBusy = true
+                            Task {
+                                defer {
+                                    photoImportBusy = false
+                                    selectedPhotoVideo = nil
+                                }
+                                do {
+                                    guard let movie = try await item.loadTransferable(type: ImportedCameraMovie.self) else {
+                                        throw CocoaError(.fileReadUnknown)
+                                    }
+                                    defer { try? FileManager.default.removeItem(at: movie.url) }
+                                    try store.attachVideo(from: movie.url, to: incident.id)
+                                    importMessage = "Video z Fotiek bezpečne uložené k incidentu."
+                                } catch {
+                                    importMessage = "Import z Fotiek zlyhal: " + error.localizedDescription
+                                }
+                            }
+                        }
                         Text(incident.latitude.map { String(format: "GPS: %.5f, %.5f", $0, incident.longitude ?? 0) } ?? "GPS: nezaznamenané")
                             .font(.caption)
                     }
