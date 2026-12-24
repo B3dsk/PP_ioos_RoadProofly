@@ -114,12 +114,7 @@ struct ContentView: View {
                                 .font(.caption2.monospaced())
                                 .foregroundStyle(.secondary)
                         }
-                        Button(role: .destructive) {
-                            deleteTarget = incident.id
-                        } label: {
-                            Label("Zmazať testovací incident", systemImage: "trash")
-                        }
-                        .disabled(incident.isProtected == true)
+
                         NavigationLink("Detail, mapa a poznámky") {
                             IncidentDetailView(incidentID: incident.id)
                         }
@@ -129,16 +124,25 @@ struct ContentView: View {
                         }
                         .buttonStyle(.bordered)
                         .accessibilityLabel("Importovať video k incidentu")
-                        PhotosPicker(selection: Binding(get: { selectedPhotoVideo }, set: { item in
-                            selectedIncidentID = incident.id
-                            selectedPhotoVideo = item
-                        }), matching: .videos) {
-                            Label("Priradiť video z Fotiek", systemImage: "photo.on.rectangle")
-                        }
-                        .disabled(photoImportBusy)
 
                         Text(incident.latitude.map { String(format: "GPS: %.5f, %.5f", $0, incident.longitude ?? 0) } ?? "GPS: nezaznamenané")
                             .font(.caption)
+                    }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button(role: .destructive) {
+                            deleteTarget = incident.id
+                        } label: {
+                            Label("Zmazať", systemImage: "trash")
+                        }
+                        .disabled(incident.isProtected == true)
+                    }
+                    .contextMenu {
+                        Button(role: .destructive) {
+                            deleteTarget = incident.id
+                        } label: {
+                            Label("Zmazať incident", systemImage: "trash")
+                        }
+                        .disabled(incident.isProtected == true)
                     }
                 }
                 .overlay {
@@ -190,6 +194,19 @@ struct ContentView: View {
                                 }
                             }
                         }
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu("Správa") {
+                            ForEach(store.incidents.filter { $0.isProtected != true }) { incident in
+                                Button(role: .destructive) {
+                                    deleteTarget = incident.id
+                                } label: {
+                                    Text("Zmazať " + incident.occurredAt.formatted(date: .abbreviated, time: .shortened))
+                                }
+                            }
+                        }
+                    }
+                }
                 .navigationTitle("Incidenty")
                 .fileImporter(isPresented: $isImporting,
                               allowedContentTypes: [.movie, .mpeg4Movie],
