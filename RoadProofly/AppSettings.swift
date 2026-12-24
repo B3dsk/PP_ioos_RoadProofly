@@ -84,6 +84,7 @@ struct SettingsView: View {
     @State private var cameraRecordings: [CameraRecording] = []
     @State private var cameraBusy = false
     @StateObject private var bluetooth = BluetoothCameraDiscovery()
+    @StateObject private var buildChecker = GitHubBuildChecker()
 
     var body: some View {
         Form {
@@ -234,6 +235,17 @@ struct SettingsView: View {
             }
             Section("Verzia") {
                 LabeledContent("Aplikácia", value: "RoadProofly DEV")
+                Button(buildChecker.checking ? "Kontrolujem GitHub…" : "Skontrolovať nový build") {
+                    Task { await buildChecker.check() }
+                }
+                .disabled(buildChecker.checking)
+                Text(buildChecker.status)
+                    .font(.footnote).foregroundStyle(.secondary)
+                if let url = buildChecker.latestRunURL {
+                    Link("Otvoriť build a stiahnuť IPA", destination: url)
+                }
+                Text("iOS nedovoľuje automaticky nainštalovať nepodpísanú IPA. Po stiahnutí je potrebné znovu použiť Sideloadly.")
+                    .font(.footnote).foregroundStyle(.secondary)
                 Text("Funkcie vyžadujúce komunikáciu s kamerou alebo spracovanie videa nie sú zatiaľ overené.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
