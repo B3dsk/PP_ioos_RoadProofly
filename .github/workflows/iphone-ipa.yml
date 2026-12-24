@@ -1,5 +1,5 @@
 name: iPhone unsigned IPA (Sideloadly)
-# DEV build: universal Photos video import and latest camera integrations
+# DEV build: app icon and GitHub update checker
 on:
   workflow_dispatch:
   push:
@@ -16,6 +16,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
         run: brew install xcodegen
+      - name: Generate RoadProofly app icon
+        run: swift scripts/generate_app_icon.swift RoadProofly/Assets.xcassets/AppIcon.appiconset/AppIcon.png
       - name: Generate iOS project
         run: xcodegen generate
       - name: Build unsigned iPhone app
