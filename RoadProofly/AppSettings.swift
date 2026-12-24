@@ -62,6 +62,7 @@ final class AppSettings: ObservableObject {
 struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
     @State private var wifiPassword = ""
+    @State private var revealWiFiPassword = false
     @EnvironmentObject private var store: IncidentStore
     @State private var selectingBackupFolder = false
     @State private var backupMessage: String?
@@ -90,10 +91,22 @@ struct SettingsView: View {
                 TextField("Wi-Fi názov siete (SSID)", text: $settings.cameraSSID)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                SecureField("Heslo Wi-Fi kamery", text: $wifiPassword)
+                HStack {
+                    Group {
+                        if revealWiFiPassword {
+                            TextField("Heslo Wi-Fi kamery", text: $wifiPassword)
+                        } else {
+                            SecureField("Heslo Wi-Fi kamery", text: $wifiPassword)
+                        }
+                    }
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    Button(revealWiFiPassword ? "Skryť" : "Zobraziť") {
+                        revealWiFiPassword.toggle()
+                    }
+                }
                 Button("Pripojiť k Wi-Fi kamery") {
                     settings.joinCameraWiFi(password: wifiPassword)
-                    wifiPassword = ""
                 }
                 if settings.showManualWiFiHelp {
                     Button("Otvoriť nastavenia iPhonu") {
