@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import NetworkExtension
 import UniformTypeIdentifiers
+import UIKit
 
 enum CaptureMode: String, CaseIterable, Identifiable {
     case manual = "Manuálny"
@@ -24,6 +25,7 @@ final class AppSettings: ObservableObject {
     @AppStorage("allowCellularTransfer") var allowCellularTransfer = false
     @AppStorage("redactBeforeSharing") var redactBeforeSharing = true
     @Published var connectionMessage = "Pripojenie neoverené"
+    @Published var showManualWiFiHelp = false
 
     func joinCameraWiFi(password: String) {
         let ssid = cameraSSID.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -46,7 +48,9 @@ final class AppSettings: ObservableObject {
         NEHotspotConfigurationManager.shared.apply(configuration) { [weak self] error in
             Task { @MainActor in
                 if let error {
-                    self?.connectionMessage = "Pripojenie Wi-Fi: \(error.localizedDescription)"
+                    let nsError = error as NSError
+                    self?.connectionMessage = "Wi-Fi chyba (kód " + String(nsError.code) + "): " + error.localizedDescription
+                    self?.showManualWiFiHelp = true
                 } else {
                     self?.connectionMessage = "iOS prijal žiadosť o Wi-Fi. Komunikácia s kamerou zatiaľ NIE JE overená."
                 }
@@ -90,6 +94,15 @@ struct SettingsView: View {
                 Button("Pripojiť k Wi-Fi kamery") {
                     settings.joinCameraWiFi(password: wifiPassword)
                     wifiPassword = ""
+                }
+                if settings.showManualWiFiHelp {
+                    Button("Otvoriť nastavenia iPhonu") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
+                        }
+                    }
+                    Text("V iPhone Nastavenia → Wi-Fi vyber " + settings.cameraSSID + ". Hlásenie Bez internetu je pri kamere normálne.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
                 Text(settings.connectionMessage)
                     .font(.footnote)
