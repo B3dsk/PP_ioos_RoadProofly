@@ -1,5 +1,5 @@
 name: iPhone unsigned IPA (Sideloadly)
-# DEV build: latest camera catalog, Bluetooth, Wi-Fi and incident deletion
+# DEV build: universal Photos video import and latest camera integrations
 on:
   workflow_dispatch:
   push:
