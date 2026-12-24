@@ -26,6 +26,21 @@ final class AppSettings: ObservableObject {
     @AppStorage("redactBeforeSharing") var redactBeforeSharing = true
     @Published var connectionMessage = "Pripojenie neoverené"
     @Published var showManualWiFiHelp = false
+    @Published var currentWiFiMessage = ""
+
+    func useCurrentWiFi() {
+        NEHotspotNetwork.fetchCurrent { [weak self] network in
+            Task { @MainActor in
+                guard let self else { return }
+                if let ssid = network?.ssid, !ssid.isEmpty {
+                    self.cameraSSID = ssid
+                    self.currentWiFiMessage = "Načítaná aktuálna sieť: " + ssid
+                } else {
+                    self.currentWiFiMessage = "iOS neposkytol názov aktuálnej siete. Skontroluj Wi-Fi a povolenie polohy alebo použi vloženie názvu."
+                }
+            }
+        }
+    }
 
     func joinCameraWiFi(password: String) {
         let ssid = cameraSSID.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -91,6 +106,18 @@ struct SettingsView: View {
                 TextField("Wi-Fi názov siete (SSID)", text: $settings.cameraSSID)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                Button("Použiť aktuálne pripojenú Wi-Fi") {
+                    settings.useCurrentWiFi()
+                }
+                Button("Vložiť názov Wi-Fi zo schránky") {
+                    if let pasted = UIPasteboard.general.string, !pasted.isEmpty {
+                        settings.cameraSSID = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
+                    }
+                }
+                if !settings.currentWiFiMessage.isEmpty {
+                    Text(settings.currentWiFiMessage)
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 HStack {
                     Group {
                         if revealWiFiPassword {
