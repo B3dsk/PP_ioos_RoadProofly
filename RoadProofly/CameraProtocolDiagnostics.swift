@@ -47,7 +47,11 @@ final class CameraProtocolDiagnostics: ObservableObject {
             let (_, response) = try await session.data(for: request)
             if let http = response as? HTTPURLResponse {
                 results.append(CameraProbeResult(endpoint: base, result: "HTTP odpoveď: " + String(http.statusCode)))
-                summary = "Na adrese odpovedá HTTP server. Identita kamery a prístup k videu ešte nie sú overené."
+                let server = http.value(forHTTPHeaderField: "Server") ?? "neuvedený"
+                let type = http.value(forHTTPHeaderField: "Content-Type") ?? "neuvedený"
+                results.append(CameraProbeResult(endpoint: "HTTP Server", result: server))
+                results.append(CameraProbeResult(endpoint: "Content-Type", result: type))
+                summary = "HTTP odpovedá. Hlavičky môžu pomôcť určiť protokol; prístup k videu nie je potvrdený."
             } else {
                 summary = "Sieťový server odpovedal, ale nejde o HTTP."
             }
