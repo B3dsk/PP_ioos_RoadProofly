@@ -11,7 +11,7 @@ final class RTSPProtocolProbe: ObservableObject {
     func test(host: String = "192.168.0.1", port: UInt16 = 554, path: String = "/livestream/12") {
         guard !busy else { return }
         busy = true
-        result = "Pripájam sa na RTSP port 554…"
+        result = "Pripájam sa na RTSP port \(port)…"
         let conn = NWConnection(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
         connection = conn
         let queue = DispatchQueue(label: "roadproofly.rtsp.probe")
@@ -44,7 +44,7 @@ final class RTSPProtocolProbe: ObservableObject {
                         finish("RTSP odpoveď: " + status + (publicHeader.isEmpty ? "" : "\n" + publicHeader))
                     }
                 })
-            case .failed(let error): finish("RTSP port 554 nedostupný: " + error.localizedDescription)
+            case .failed(let error): finish("RTSP port \(port) nedostupný: " + error.localizedDescription)
             case .cancelled: break
             default: break
             }
