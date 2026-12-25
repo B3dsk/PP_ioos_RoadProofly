@@ -73,6 +73,13 @@ struct ContentView: View {
                                 Button("Ignorovať") { motion.dismissCandidate() }
                             }
                         }
+                        NavigationLink {
+                            CameraLiveView()
+                        } label: {
+                            Label("Živý obraz kamery (bez zvuku)", systemImage: "video")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .buttonStyle(.bordered)
                         GroupBox("Stav") {
                             VStack(alignment: .leading, spacing: 8) {
                                 Label(location.lastLocation == nil ? "GPS: bez aktuálnej polohy" : "GPS: poloha dostupná",
