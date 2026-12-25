@@ -1,6 +1,7 @@
 import SwiftUI
 import AVKit
 import WebKit
+import MobileVLCKit
 
 /// Camera-agnostic live preview. HTTP HLS is supported by AVPlayer;
 /// HTTP MJPEG streams can be rendered by WKWebView. Proprietary 70mai
@@ -12,6 +13,7 @@ struct CameraLiveView: View {
     @State private var playing = false
     @State private var message = "Zadaj adresu streamu podporovanú tvojou kamerou."
     @State private var validatedURL: URL?
+    @State private var rtspController: RTSPPlayerController?
 
     var body: some View {
         Form {
@@ -23,6 +25,11 @@ struct CameraLiveView: View {
                 Picker("Formát", selection: $liveFormat) {
                     Text("HLS / video HTTP").tag("HLS")
                     Text("MJPEG HTTP").tag("MJPEG")
+                    Text("RTSP (70mai – test)").tag("RTSP")
+                }
+                if liveFormat == "RTSP" {
+                    Button("Testovacia adresa 70mai M300") { liveURL = "rtsp://192.168.0.1:554/livestream/12" }
+                    Text("Zdokumentované pre M300, zatiaľ neoverené na M310 Plus 3K.").font(.footnote)
                 }
                 Text("Obraz sa prehráva bez zvuku. Vyžaduje skutočnú URL streamu konkrétneho modelu kamery. Samotná IP adresa 192.168.0.1 nie je URL živého videa.")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -33,7 +40,9 @@ struct CameraLiveView: View {
             }
             if playing, let url = validatedURL {
                 Section("Náhľad") {
-                    if liveFormat == "MJPEG" {
+                    if liveFormat == "RTSP", let rtspController {
+                        RTSPCameraView(controller: rtspController).frame(height: 250)
+                    } else if liveFormat == "MJPEG" {
                         MJPEGCameraWebView(url: url)
                             .frame(height: 250)
                     } else if let player {
@@ -49,13 +58,15 @@ struct CameraLiveView: View {
 
     private func start() {
         guard let url = URL(string: liveURL),
-              ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+              (liveFormat == "RTSP" ? url.scheme?.lowercased() == "rtsp" : ["http", "https"].contains(url.scheme?.lowercased() ?? "")),
               let host = url.host, Self.isLocal(host) else {
             message = "Zadaj platnú lokálnu HTTP/HTTPS adresu streamu."
             return
         }
         validatedURL = url
-        if liveFormat == "HLS" {
+        if liveFormat == "RTSP" {
+            rtspController = RTSPPlayerController(url: url)
+        } else if liveFormat == "HLS" {
             let video = AVPlayer(url: url)
             video.isMuted = true
             video.volume = 0
@@ -67,6 +78,8 @@ struct CameraLiveView: View {
     }
 
     private func stop() {
+        rtspController?.stop()
+        rtspController = nil
         player?.pause()
         player = nil
         validatedURL = nil
@@ -100,4 +113,29 @@ private struct MJPEGCameraWebView: UIViewRepresentable {
         uiView.stopLoading()
         uiView.loadHTMLString("", baseURL: nil)
     }
+}
+
+@MainActor
+final class RTSPPlayerController {
+    let mediaPlayer = VLCMediaPlayer()
+    init(url: URL) {
+        let media = VLCMedia(url: url)
+        media.addOptions(["network-caching": 350, "rtsp-tcp": true, "no-audio": true])
+        mediaPlayer.media = media
+        mediaPlayer.audio?.isMuted = true
+    }
+    func stop() { mediaPlayer.stop() }
+}
+
+struct RTSPCameraView: UIViewRepresentable {
+    let controller: RTSPPlayerController
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .black
+        controller.mediaPlayer.drawable = view
+        controller.mediaPlayer.play()
+        controller.mediaPlayer.audio?.isMuted = true
+        return view
+    }
+    func updateUIView(_ uiView: UIView, context: Context) {}
 }
