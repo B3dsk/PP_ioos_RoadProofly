@@ -31,7 +31,7 @@ struct CameraLiveView: View {
                     Text("RTSP (univerzálne)").tag("RTSP")
                 }
                 if liveFormat == "RTSP" {
-                    Button("Testovacia adresa 70mai M300") { liveURL = "rtsp://192.168.0.1:554/livestream/12" }
+                    Button("Načítať profil 70mai M300 (test)") { liveURL = "rtsp://192.168.0.1:554/livestream/12"; probeHost = "192.168.0.1"; probePort = "554" }
                     Text("Zdokumentované pre M300, zatiaľ neoverené na M310 Plus 3K.").font(.footnote)
                     TextField("IP adresa kamery", text: $probeHost)
                     TextField("RTSP port", text: $probePort).keyboardType(.numberPad)
@@ -77,6 +77,8 @@ struct CameraLiveView: View {
         }
         validatedURL = url
         if liveFormat == "RTSP" {
+            probeHost = host
+            probePort = String(url.port ?? 554)
             rtspController = RTSPPlayerController(url: url)
         } else if liveFormat == "HLS" {
             let video = AVPlayer(url: url)
