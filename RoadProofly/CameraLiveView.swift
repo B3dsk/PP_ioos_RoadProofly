@@ -96,7 +96,7 @@ private struct MJPEGCameraWebView: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
-    static func dismantleUIView(_ uiView: WKWebView, coordinator: ()) {
+    static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
         uiView.stopLoading()
         uiView.loadHTMLString("", baseURL: nil)
     }
