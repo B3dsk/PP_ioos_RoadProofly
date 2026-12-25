@@ -8,6 +8,7 @@ on:
       - ".github/workflows/iphone-ipa.yml"
       - "RoadProofly/**"
       - "project.yml"
+      - "Podfile"
       - "scripts/**"
 concurrency:
   group: roadproofly-iphone-ipa
@@ -23,9 +24,13 @@ jobs:
         run: swift scripts/generate_app_icon.swift RoadProofly/Assets.xcassets/AppIcon.appiconset/AppIcon.png
       - name: Generate iOS project
         run: xcodegen generate
+      - name: Install RTSP playback dependency
+        run: |
+          gem install cocoapods --no-document
+          pod install --repo-update
       - name: Build unsigned iPhone app
         run: |
-          xcodebuild -project RoadProofly.xcodeproj \
+          xcodebuild -workspace RoadProofly.xcworkspace \
             -scheme RoadProofly -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
