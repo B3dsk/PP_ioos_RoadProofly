@@ -25,6 +25,18 @@ final class AppSettings: ObservableObject {
     @AppStorage("secondsAfter") var secondsAfter = 20
     @AppStorage("allowCellularTransfer") var allowCellularTransfer = false
     @AppStorage("redactBeforeSharing") var redactBeforeSharing = true
+    init() {
+        let defaults = UserDefaults.standard
+        if defaults.string(forKey: "cameraBrand") == "70mai" &&
+            defaults.string(forKey: "cameraModel") == "3K" {
+            defaults.set("Iná", forKey: "cameraBrand")
+            defaults.set("", forKey: "cameraModel")
+        }
+        if defaults.string(forKey: "cameraLiveURL") == "rtsp://192.168.0.1:554/livestream/12" {
+            defaults.set("", forKey: "cameraLiveURL")
+        }
+    }
+
     @Published var connectionMessage = "Pripojenie neoverené"
     @Published var showManualWiFiHelp = false
     @Published var currentWiFiMessage = ""
