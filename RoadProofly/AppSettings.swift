@@ -115,6 +115,8 @@ struct SettingsView: View {
     @StateObject private var bluetooth = BluetoothCameraDiscovery()
     @StateObject private var buildChecker = GitHubBuildChecker()
     @StateObject private var wifiMonitor = WiFiConnectivityMonitor()
+    @StateObject private var protocolDiagnostics = CameraProtocolDiagnostics()
+    @State private var cameraLocalIP = "192.168.0.1"
 
     var body: some View {
         Form {
@@ -197,6 +199,24 @@ struct SettingsView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Text("Pripojenie k Wi-Fi neznamená prístup k videám. Rozhranie 70mai sa musí overiť na konkrétnej kamere.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Diagnostika protokolu kamery") {
+                TextField("Lokálna IP adresa kamery", text: $cameraLocalIP)
+                    .keyboardType(.numbersAndPunctuation)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button(protocolDiagnostics.busy ? "Overujem…" : "Overiť komunikáciu s kamerou") {
+                    Task { await protocolDiagnostics.diagnose(host: cameraLocalIP) }
+                }
+                .disabled(protocolDiagnostics.busy)
+                Text(protocolDiagnostics.summary)
+                    .font(.footnote).foregroundStyle(.secondary)
+                ForEach(protocolDiagnostics.results) { item in
+                    LabeledContent(item.endpoint, value: item.result)
+                        .font(.caption)
+                }
+                Text("Test odošle iba čítaciu HTTP HEAD požiadavku na zadanú lokálnu IP adresu. Nemení nastavenia kamery. Výsledok nie je dôkaz podpory sťahovania videí.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section("Bluetooth zariadenia") {
