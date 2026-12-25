@@ -171,15 +171,19 @@ struct SettingsView: View {
                 }
                 Text("Na iPhone nie je možné zobraziť zoznam okolitých Wi-Fi sietí priamo v aplikácii. Ak už máš sieť kamery uloženú, pripoj sa k nej v Nastavenia → Wi-Fi bez opätovného zadania hesla.")
                     .font(.footnote).foregroundStyle(.secondary)
-                Button("Pripojiť automaticky (ak iOS povolí)") {
-                    settings.joinCameraWiFi(password: wifiPassword)
+                DisclosureGroup("Pokročilé: automatické pripojenie (vyžaduje oprávnenie iOS)") {
+                    Button("Požiadať iOS o pripojenie") {
+                        settings.joinCameraWiFi(password: wifiPassword)
+                    }
                 }
-                Button("Overiť Wi-Fi iPhonu a názov siete") {
+                Button("Overiť Wi-Fi rozhranie a názov siete") {
                     wifiMonitor.stop()
                     wifiMonitor.start()
                     settings.verifyCurrentCameraWiFi()
                 }
                 Text(settings.wifiVerificationMessage)
+                    .font(.footnote).foregroundStyle(.secondary)
+                Text("Ak Wi-Fi rozhranie funguje, ale názov siete iOS nesprístupní, môžeš pokračovať bez zadávania hesla. Načítanie videí vyžaduje kompatibilný protokol kamery.")
                     .font(.footnote).foregroundStyle(.secondary)
                 DisclosureGroup("Pripojenie cez nastavenia iPhonu – bez prepisovania názvu") {
                     Text("1. Zapni Wi-Fi hotspot na autokamere.")
