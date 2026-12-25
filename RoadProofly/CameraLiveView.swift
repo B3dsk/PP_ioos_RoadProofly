@@ -14,6 +14,7 @@ struct CameraLiveView: View {
     @State private var message = "Zadaj adresu streamu podporovanú tvojou kamerou."
     @State private var validatedURL: URL?
     @State private var rtspController: RTSPPlayerController?
+    @StateObject private var rtspProbe = RTSPProtocolProbe()
 
     var body: some View {
         Form {
@@ -30,6 +31,10 @@ struct CameraLiveView: View {
                 if liveFormat == "RTSP" {
                     Button("Testovacia adresa 70mai M300") { liveURL = "rtsp://192.168.0.1:554/livestream/12" }
                     Text("Zdokumentované pre M300, zatiaľ neoverené na M310 Plus 3K.").font(.footnote)
+                    Button(rtspProbe.busy ? "Overujem RTSP…" : "Diagnostika RTSP portu a protokolu") {
+                        rtspProbe.test()
+                    }.disabled(rtspProbe.busy)
+                    Text(rtspProbe.result).font(.footnote).textSelection(.enabled)
                 }
                 Text("Obraz sa prehráva bez zvuku. Vyžaduje skutočnú URL streamu konkrétneho modelu kamery. Samotná IP adresa 192.168.0.1 nie je URL živého videa.")
                     .font(.footnote).foregroundStyle(.secondary)
