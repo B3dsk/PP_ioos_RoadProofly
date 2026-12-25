@@ -5,7 +5,7 @@ import MobileVLCKit
 
 /// Camera-agnostic live preview. HTTP HLS is supported by AVPlayer;
 /// HTTP MJPEG streams can be rendered by WKWebView. Proprietary 70mai
-/// protocols and RTSP are NOT implemented by this generic adapter.
+/// RTSP uses MobileVLCKit; each camera protocol must be verified.
 struct CameraLiveView: View {
     @AppStorage("cameraLiveURL") private var liveURL = ""
     @AppStorage("cameraLiveFormat") private var liveFormat = "HLS"
@@ -15,6 +15,8 @@ struct CameraLiveView: View {
     @State private var validatedURL: URL?
     @State private var rtspController: RTSPPlayerController?
     @StateObject private var rtspProbe = RTSPProtocolProbe()
+    @AppStorage("cameraProbeHost") private var probeHost = "192.168.0.1"
+    @AppStorage("cameraProbePort") private var probePort = "554"
 
     var body: some View {
         Form {
@@ -26,13 +28,15 @@ struct CameraLiveView: View {
                 Picker("Formát", selection: $liveFormat) {
                     Text("HLS / video HTTP").tag("HLS")
                     Text("MJPEG HTTP").tag("MJPEG")
-                    Text("RTSP (70mai – test)").tag("RTSP")
+                    Text("RTSP (univerzálne)").tag("RTSP")
                 }
                 if liveFormat == "RTSP" {
                     Button("Testovacia adresa 70mai M300") { liveURL = "rtsp://192.168.0.1:554/livestream/12" }
                     Text("Zdokumentované pre M300, zatiaľ neoverené na M310 Plus 3K.").font(.footnote)
+                    TextField("IP adresa kamery", text: $probeHost)
+                    TextField("RTSP port", text: $probePort).keyboardType(.numberPad)
                     Button(rtspProbe.busy ? "Overujem RTSP…" : "Diagnostika RTSP portu a protokolu") {
-                        rtspProbe.test()
+                        if let port = UInt16(probePort) { rtspProbe.test(host: probeHost, port: port, path: URL(string: liveURL)?.path ?? "/") }
                     }.disabled(rtspProbe.busy)
                     Text(rtspProbe.result).font(.footnote).textSelection(.enabled)
                 }
