@@ -114,6 +114,7 @@ struct SettingsView: View {
     @State private var cameraBusy = false
     @StateObject private var bluetooth = BluetoothCameraDiscovery()
     @StateObject private var buildChecker = GitHubBuildChecker()
+    @StateObject private var wifiMonitor = WiFiConnectivityMonitor()
 
     var body: some View {
         Form {
@@ -137,6 +138,9 @@ struct SettingsView: View {
                 TextField("Wi-Fi názov siete (SSID)", text: $settings.cameraSSID)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                Label(wifiMonitor.status, systemImage: wifiMonitor.wifiAvailable ? "wifi" : "wifi.slash")
+                    .font(.footnote)
+                    .foregroundStyle(wifiMonitor.wifiAvailable ? .green : .secondary)
                 Button("Použiť aktuálne pripojenú Wi-Fi") {
                     settings.useCurrentWiFi()
                 }
@@ -168,7 +172,9 @@ struct SettingsView: View {
                 Button("Pripojiť automaticky (ak iOS povolí)") {
                     settings.joinCameraWiFi(password: wifiPassword)
                 }
-                Button("Overiť aktuálne pripojenie") {
+                Button("Overiť Wi-Fi iPhonu a názov siete") {
+                    wifiMonitor.stop()
+                    wifiMonitor.start()
                     settings.verifyCurrentCameraWiFi()
                 }
                 Text(settings.wifiVerificationMessage)
@@ -292,6 +298,8 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Nastavenia")
+        .onAppear { wifiMonitor.start() }
+        .onDisappear { wifiMonitor.stop() }
         .fileImporter(isPresented: $selectingBackupFolder, allowedContentTypes: [.folder]) { result in
             switch result {
             case .success(let folder):
