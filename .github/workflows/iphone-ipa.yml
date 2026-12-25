@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/iphone-ipa.yml"
+      - "RoadProofly/**"
+      - "project.yml"
+      - "scripts/**"
 concurrency:
   group: roadproofly-iphone-ipa
   cancel-in-progress: true
