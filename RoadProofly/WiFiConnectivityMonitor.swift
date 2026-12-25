@@ -12,17 +12,15 @@ final class WiFiConnectivityMonitor: ObservableObject {
 
     func start() {
         guard monitor == nil else { return }
-        let observer = NWPathMonitor()
+        let observer = NWPathMonitor(requiredInterfaceType: .wifi)
         monitor = observer
         observer.pathUpdateHandler = { [weak self] path in
-            let wifi = path.status == .satisfied && path.usesInterfaceType(.wifi)
+            let wifi = path.status == .satisfied
             let message: String
             if wifi {
                 message = "iPhone používa Wi-Fi. Názov siete a komunikácia s kamerou zatiaľ nie sú potvrdené."
-            } else if path.status == .satisfied && path.usesInterfaceType(.cellular) {
-                message = "iPhone aktuálne používa mobilné dáta. Pripoj sa k Wi-Fi kamery v Nastaveniach iPhonu."
             } else {
-                message = "Wi-Fi cesta nie je potvrdená. Kamera môže byť bez internetu; over pripojenie v Nastaveniach iPhonu."
+                message = "Wi-Fi rozhranie nie je dostupné. Skontroluj spojenie s kamerou v Nastaveniach iPhonu."
             }
             Task { @MainActor [weak self] in
                 self?.wifiAvailable = wifi
