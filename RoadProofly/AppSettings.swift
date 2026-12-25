@@ -27,6 +27,7 @@ final class AppSettings: ObservableObject {
     @Published var connectionMessage = "Pripojenie neoverené"
     @Published var showManualWiFiHelp = false
     @Published var currentWiFiMessage = ""
+    @Published var wifiVerificationMessage = "Wi-Fi kamery neoverená"
 
     func useCurrentWiFi() {
         NEHotspotNetwork.fetchCurrent { [weak self] network in
@@ -37,6 +38,28 @@ final class AppSettings: ObservableObject {
                     self.currentWiFiMessage = "Načítaná aktuálna sieť: " + ssid
                 } else {
                     self.currentWiFiMessage = "iOS neposkytol názov aktuálnej siete. Skontroluj Wi-Fi a povolenie polohy alebo použi vloženie názvu."
+                }
+            }
+        }
+    }
+
+    func verifyCurrentCameraWiFi() {
+        let expected = cameraSSID.trimmingCharacters(in: .whitespacesAndNewlines)
+        NEHotspotNetwork.fetchCurrent { [weak self] network in
+            Task { @MainActor in
+                guard let self else { return }
+                guard let actual = network?.ssid, !actual.isEmpty else {
+                    self.wifiVerificationMessage = "iOS neposkytol názov aktuálnej Wi-Fi. Pri Sideloadly môže chýbať oprávnenie Access WiFi Information. Skontroluj pripojenie ručne v Nastavenia → Wi-Fi."
+                    return
+                }
+                self.currentWiFiMessage = "iPhone je pripojený k: " + actual
+                if expected.isEmpty {
+                    self.cameraSSID = actual
+                    self.wifiVerificationMessage = "Aktuálna Wi-Fi načítaná. Over, či patrí kamere."
+                } else if actual == expected {
+                    self.wifiVerificationMessage = "SSID sa zhoduje s kamerou. Prístup k videu zatiaľ nie je overený."
+                } else {
+                    self.wifiVerificationMessage = "Pripojená sieť " + actual + " sa nezhoduje s vybranou kamerou " + expected + "."
                 }
             }
         }
@@ -66,6 +89,9 @@ final class AppSettings: ObservableObject {
                     let nsError = error as NSError
                     self?.connectionMessage = "Wi-Fi chyba (kód " + String(nsError.code) + "): " + error.localizedDescription
                     self?.showManualWiFiHelp = true
+                    if nsError.domain == "NEHotspotConfigurationErrorDomain" && nsError.code == 8 {
+                        self?.connectionMessage += " Automatické pripojenie nie je dostupné. Použi systémové Nastavenia → Wi-Fi."
+                    }
                 } else {
                     self?.connectionMessage = "iOS prijal žiadosť o Wi-Fi. Komunikácia s kamerou zatiaľ NIE JE overená."
                 }
@@ -137,14 +163,24 @@ struct SettingsView: View {
                 Button("Pripojiť k Wi-Fi kamery") {
                     settings.joinCameraWiFi(password: wifiPassword)
                 }
-                if settings.showManualWiFiHelp {
-                    Button("Otvoriť nastavenia iPhonu") {
+                Button("Overiť aktuálne pripojenie") {
+                    settings.verifyCurrentCameraWiFi()
+                }
+                Text(settings.wifiVerificationMessage)
+                    .font(.footnote).foregroundStyle(.secondary)
+                DisclosureGroup("Pripojenie cez nastavenia iPhonu – bez prepisovania názvu") {
+                    Text("1. Zapni Wi-Fi hotspot na autokamere.")
+                    Text("2. Otvor na iPhone Nastavenia → Wi-Fi.")
+                    Text("3. Ťukni na sieť kamery v zozname. Ak si sa už pripájal a iPhone si heslo pamätá, nemusíš ho zadávať znova.")
+                    Text("4. Vráť sa do RoadProofly a stlač Overiť aktuálne pripojenie.")
+                    Text("Upozornenie Bez internetu pri Wi-Fi kamery je normálne.")
+                    Button("Otvoriť nastavenia RoadProofly") {
                         if let url = URL(string: UIApplication.openSettingsURLString) {
                             UIApplication.shared.open(url)
                         }
                     }
-                    Text("V iPhone Nastavenia → Wi-Fi vyber " + settings.cameraSSID + ". Hlásenie Bez internetu je pri kamere normálne.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                    Text("iOS neponúka verejné API na otvorenie zoznamu Wi-Fi sietí priamo v cudzej aplikácii. Tlačidlo vyššie otvorí nastavenia aplikácie, nie zoznam Wi-Fi.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
                 Text(settings.connectionMessage)
                     .font(.footnote)
