@@ -16,14 +16,12 @@ final class RTSPProtocolProbe: ObservableObject {
         connection = conn
         let queue = DispatchQueue(label: "roadproofly.rtsp.probe")
         let request = "OPTIONS rtsp://\(host):\(port)\(path) RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: RoadProofly-Diagnostics\r\n\r\n"
-        var completed = false
-        func finish(_ message: String) {
-            guard !completed else { return }
-            completed = true
-            conn.cancel()
+        @Sendable func finish(_ message: String) {
             Task { @MainActor in
-                self.result = message
+                guard self.busy else { return }
                 self.busy = false
+                self.result = message
+                conn.cancel()
                 self.connection = nil
             }
         }
