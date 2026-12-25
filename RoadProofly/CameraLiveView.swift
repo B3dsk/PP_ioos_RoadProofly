@@ -41,7 +41,10 @@ struct CameraLiveView: View {
             if playing, let url = validatedURL {
                 Section("Náhľad") {
                     if liveFormat == "RTSP", let rtspController {
-                        RTSPCameraView(controller: rtspController).frame(height: 250)
+                        VStack(alignment: .leading) {
+                            RTSPCameraView(controller: rtspController).frame(height: 250)
+                            Text(rtspController.status).font(.footnote)
+                        }
                     } else if liveFormat == "MJPEG" {
                         MJPEGCameraWebView(url: url)
                             .frame(height: 250)
@@ -74,7 +77,7 @@ struct CameraLiveView: View {
             video.play()
         }
         playing = true
-        message = "Náhľad spustený. Ak je obraz prázdny, stream alebo formát nie je podporovaný."
+        message = liveFormat == "RTSP" ? "RTSP test prebieha. Výsledok sleduj pod obrazom." : "Náhľad otvorený; dostupnosť streamu ešte nie je overená."
     }
 
     private func stop() {
@@ -116,15 +119,29 @@ private struct MJPEGCameraWebView: UIViewRepresentable {
 }
 
 @MainActor
-final class RTSPPlayerController {
+final class RTSPPlayerController: NSObject, ObservableObject, VLCMediaPlayerDelegate {
+    @Published var status = "Pripájam sa…"
     let mediaPlayer = VLCMediaPlayer()
     init(url: URL) {
         let media = VLCMedia(url: url)
         media.addOptions(["network-caching": 350, "rtsp-tcp": true, "no-audio": true])
+        super.init()
+        mediaPlayer.delegate = self
         mediaPlayer.media = media
         mediaPlayer.audio?.isMuted = true
     }
-    func stop() { mediaPlayer.stop() }
+    func mediaPlayerStateChanged(_ notification: Notification!) {
+        switch mediaPlayer.state {
+        case .playing: status = "Video sa prehráva."
+        case .buffering: status = "Načítavam obraz…"
+        case .opening: status = "Otváram RTSP…"
+        case .error: status = "RTSP chyba: stream alebo spojenie nie je dostupné."
+        case .ended: status = "Stream skončil."
+        case .stopped: status = "Prehrávanie zastavené."
+        default: status = "Čakám na stream…"
+        }
+    }
+    func stop() { mediaPlayer.delegate = nil; mediaPlayer.stop() }
 }
 
 struct RTSPCameraView: UIViewRepresentable {
