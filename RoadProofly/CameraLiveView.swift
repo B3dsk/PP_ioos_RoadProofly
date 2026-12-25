@@ -15,13 +15,13 @@ struct CameraLiveView: View {
     @State private var validatedURL: URL?
     @State private var rtspController: RTSPPlayerController?
     @StateObject private var rtspProbe = RTSPProtocolProbe()
-    @AppStorage("cameraProbeHost") private var probeHost = "192.168.0.1"
+    @AppStorage("cameraProbeHost") private var probeHost = ""
     @AppStorage("cameraProbePort") private var probePort = "554"
 
     var body: some View {
         Form {
             Section("Živý obraz kamery") {
-                TextField("http://192.168.0.1/…", text: $liveURL)
+                TextField("URL videostreamu kamery", text: $liveURL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.URL)
@@ -31,16 +31,14 @@ struct CameraLiveView: View {
                     Text("RTSP (univerzálne)").tag("RTSP")
                 }
                 if liveFormat == "RTSP" {
-                    Button("Načítať profil 70mai M300 (test)") { liveURL = "rtsp://192.168.0.1:554/livestream/12"; probeHost = "192.168.0.1"; probePort = "554" }
-                    Text("Zdokumentované pre M300, zatiaľ neoverené na M310 Plus 3K.").font(.footnote)
                     TextField("IP adresa kamery", text: $probeHost)
                     TextField("RTSP port", text: $probePort).keyboardType(.numberPad)
                     Button(rtspProbe.busy ? "Overujem RTSP…" : "Diagnostika RTSP portu a protokolu") {
                         if let port = UInt16(probePort) { rtspProbe.test(host: probeHost, port: port, path: URL(string: liveURL)?.path ?? "/") }
-                    }.disabled(rtspProbe.busy)
+                    }.disabled(rtspProbe.busy || probeHost.isEmpty || UInt16(probePort) == nil)
                     Text(rtspProbe.result).font(.footnote).textSelection(.enabled)
                 }
-                Text("Obraz sa prehráva bez zvuku. Vyžaduje skutočnú URL streamu konkrétneho modelu kamery. Samotná IP adresa 192.168.0.1 nie je URL živého videa.")
+                Text("Obraz bez zvuku. Zadaj stream URL poskytnutú kamerou alebo jej adaptérom.")
                     .font(.footnote).foregroundStyle(.secondary)
                 Button(playing ? "Zastaviť náhľad" : "Spustiť náhľad bez zvuku") {
                     if playing { stop() } else { start() }
