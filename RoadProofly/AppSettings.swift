@@ -16,8 +16,8 @@ enum CaptureMode: String, CaseIterable, Identifiable {
 final class AppSettings: ObservableObject {
     @AppStorage("setupComplete") var setupComplete = false
     @AppStorage("captureMode") var captureMode = CaptureMode.combined.rawValue
-    @AppStorage("cameraBrand") var cameraBrand = "70mai"
-    @AppStorage("cameraModel") var cameraModel = "3K"
+    @AppStorage("cameraBrand") var cameraBrand = "Iná"
+    @AppStorage("cameraModel") var cameraModel = ""
     @AppStorage("cameraSSID") var cameraSSID = ""
     @AppStorage("cameraManifestURL") var cameraManifestURL = ""
     @AppStorage("retentionDays") var retentionDays = 30
@@ -116,7 +116,7 @@ struct SettingsView: View {
     @StateObject private var buildChecker = GitHubBuildChecker()
     @StateObject private var wifiMonitor = WiFiConnectivityMonitor()
     @StateObject private var protocolDiagnostics = CameraProtocolDiagnostics()
-    @State private var cameraLocalIP = "192.168.0.1"
+    @AppStorage("cameraLocalIP") private var cameraLocalIP = ""
 
     var body: some View {
         Form {
@@ -134,7 +134,15 @@ struct SettingsView: View {
                         Text(brand.displayName).tag(brand.id)
                     }
                 }
-                TextField("Model kamery", text: $settings.cameraModel)
+                TextField("Model kamery (voliteľné)", text: $settings.cameraModel)
+                Button("Odpojiť profil kamery a vybrať inú") {
+                    settings.cameraBrand = "Iná"
+                    settings.cameraModel = ""
+                    settings.cameraSSID = ""
+                    settings.cameraManifestURL = ""
+                    cameraLocalIP = ""
+                    settings.connectionMessage = "Profil kamery vymazaný. Pripravené na nové zariadenie."
+                }
                 Text("Podpora videa sa overuje samostatne pre každý model. Dostupnosť značky v zozname neznamená funkčnú integráciu.")
                     .font(.footnote).foregroundStyle(.secondary)
                 TextField("Wi-Fi názov siete (SSID)", text: $settings.cameraSSID)
@@ -202,7 +210,7 @@ struct SettingsView: View {
                 Text(settings.connectionMessage)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                Text("Pripojenie k Wi-Fi neznamená prístup k videám. Rozhranie 70mai sa musí overiť na konkrétnej kamere.")
+                Text("Pripojenie k Wi-Fi neznamená prístup k videám. Protokol sa overuje podľa konkrétneho modelu.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section("Diagnostika protokolu kamery") {
@@ -279,7 +287,7 @@ struct SettingsView: View {
                         .disabled(cameraBusy || store.incidents.isEmpty)
                     }
                 }
-                Text("Funguje iba s kamerou alebo lokálnym adaptérom poskytujúcim JSON manifest. Samotné značky 70mai/VIOFO a ďalšie toto rozhranie automaticky nepodporujú. Prenos spúšťaj po zastavení.")
+                Text("Funguje s kamerou alebo adaptérom poskytujúcim kompatibilný JSON manifest. Podpora sa overuje podľa protokolu, nie názvu značky.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section("Incidentné klipy") {
