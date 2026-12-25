@@ -3,6 +3,7 @@ import SwiftUI
 import NetworkExtension
 import UniformTypeIdentifiers
 import UIKit
+import CoreLocation
 
 enum CaptureMode: String, CaseIterable, Identifiable {
     case manual = "Manuálny"
@@ -27,6 +28,7 @@ final class AppSettings: ObservableObject {
     @Published var connectionMessage = "Pripojenie neoverené"
     @Published var showManualWiFiHelp = false
     @Published var currentWiFiMessage = ""
+    @Published var wifiInstructionsVisible = false
     @Published var wifiVerificationMessage = "Wi-Fi kamery neoverená"
 
     func useCurrentWiFi() {
@@ -37,7 +39,7 @@ final class AppSettings: ObservableObject {
                     self.cameraSSID = ssid
                     self.currentWiFiMessage = "Načítaná aktuálna sieť: " + ssid
                 } else {
-                    self.currentWiFiMessage = "iOS neposkytol názov aktuálnej siete. Skontroluj Wi-Fi a povolenie polohy alebo použi vloženie názvu."
+                    self.currentWiFiMessage = "Názov siete nie je dostupný. iOS ho môže sprístupniť až po povolení polohy a pripojení k Wi-Fi. Pri inštalácii cez Sideloadly môžu chýbať potrebné oprávnenia."
                 }
             }
         }
@@ -89,6 +91,7 @@ final class AppSettings: ObservableObject {
                     let nsError = error as NSError
                     self?.connectionMessage = "Wi-Fi chyba (kód " + String(nsError.code) + "): " + error.localizedDescription
                     self?.showManualWiFiHelp = true
+                    self?.wifiInstructionsVisible = true
                     if nsError.domain == "NEHotspotConfigurationErrorDomain" && nsError.code == 8 {
                         self?.connectionMessage += " Automatické pripojenie nie je dostupné. Použi systémové Nastavenia → Wi-Fi."
                     }
@@ -160,7 +163,9 @@ struct SettingsView: View {
                         revealWiFiPassword.toggle()
                     }
                 }
-                Button("Pripojiť k Wi-Fi kamery") {
+                Text("Na iPhone nie je možné zobraziť zoznam okolitých Wi-Fi sietí priamo v aplikácii. Ak už máš sieť kamery uloženú, pripoj sa k nej v Nastavenia → Wi-Fi bez opätovného zadania hesla.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                Button("Pripojiť automaticky (ak iOS povolí)") {
                     settings.joinCameraWiFi(password: wifiPassword)
                 }
                 Button("Overiť aktuálne pripojenie") {
