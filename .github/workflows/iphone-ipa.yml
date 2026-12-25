@@ -1,5 +1,5 @@
 name: iPhone unsigned IPA (Sideloadly)
-# DEV build: fix incident delete gesture and confirmation
+# DEV build: Wi-Fi join fallback and current network verification
 on:
   workflow_dispatch:
   push:
