@@ -15,11 +15,11 @@ concurrency:
   cancel-in-progress: true
 jobs:
   iphone-ipa:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
       - name: Generate RoadProofly app icon
         run: swift scripts/generate_app_icon.swift RoadProofly/Assets.xcassets/AppIcon.appiconset/AppIcon.png
       - name: Generate iOS project
