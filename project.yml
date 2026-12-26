@@ -14,6 +14,7 @@ targets:
     sources:
       - path: RoadProofly
     info:
+      path: RoadProofly/Info.plist
       properties:
         NSBonjourServices:
           - "_rtsp._tcp"
