@@ -16,11 +16,13 @@ final class CameraServiceDiscovery: ObservableObject {
     @Published private(set) var scanning = false
     @Published private(set) var status = "Vyhľadávanie sieťových služieb nebolo spustené."
     private var browsers: [NWBrowser] = []
+    private var servicesByType: [String: [DiscoveredCameraService]] = [:]
     private let queue = DispatchQueue(label: "roadproofly.bonjour")
 
     func start() {
         stop()
         services = []
+        servicesByType = [:]
         scanning = true
         status = "Hľadám služby na aktuálnej lokálnej sieti…"
         for type in ["_rtsp._tcp", "_http._tcp", "_https._tcp", "_onvif._tcp"] {
@@ -39,8 +41,8 @@ final class CameraServiceDiscovery: ObservableObject {
                 }
                 Task { @MainActor [weak self] in
                     guard let self, self.scanning else { return }
-                    let others = self.services.filter { $0.type != type }
-                    self.services = Array(Set(others + found)).sorted { $0.name < $1.name }
+                    self.servicesByType[type] = found
+                    self.services = Array(Set(self.servicesByType.values.flatMap { $0 })).sorted { $0.name < $1.name }
                     self.status = self.services.isEmpty
                         ? "Zatiaľ žiadna inzerovaná služba. Niektoré kamery Bonjour nepodporujú."
                         : "Nájdené sieťové služby: " + String(self.services.count)
@@ -55,5 +57,6 @@ final class CameraServiceDiscovery: ObservableObject {
         browsers.forEach { $0.cancel() }
         browsers.removeAll()
         scanning = false
+        status = "Vyhľadávanie zastavené."
     }
 }
