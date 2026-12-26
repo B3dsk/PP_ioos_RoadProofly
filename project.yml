@@ -50,3 +50,11 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+schemes:
+  RoadProofly:
+    build:
+      targets:
+        RoadProofly: all
+    test:
+      targets:
+        - RoadProoflyTests
