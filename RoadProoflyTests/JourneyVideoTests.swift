@@ -3,6 +3,23 @@ import XCTest
 @testable import RoadProofly
 
 final class JourneyVideoTests: XCTestCase {
+    func testChooseCameraSegmentAcrossMidnight() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fixture = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "incident", withExtension: "mp4"))
+        let before = root.appendingPathComponent("NO20260131-235958-000001F.MP4")
+        let after = root.appendingPathComponent("NO20260201-000000-000002F.MP4")
+        for url in [before, after] { try FileManager.default.copyItem(at: fixture, to: url) }
+        let boundary = try XCTUnwrap(CameraFileSelection.startTime(of: after))
+        let match = try await CameraFileSelection.select(from: [after, before], at: boundary)
+        XCTAssertEqual(match.url, after)
+        do {
+            _ = try await CameraFileSelection.select(from: [before, after], at: boundary.addingTimeInterval(4))
+            XCTFail("Gap incorrectly matched a video")
+        } catch CameraFileSelection.SelectionError.noMatch { }
+    }
+
     @MainActor
     func testArchivedJourneyCanBeReopenedAndPlayed() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

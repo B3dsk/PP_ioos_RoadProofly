@@ -126,7 +126,7 @@ struct ContentView: View {
                         NavigationLink("Detail, mapa a poznámky") {
                             IncidentDetailView(incidentID: incident.id)
                         }
-                        Button("Priradiť originálne video") {
+                        Button("Vybrať video alebo úseky z karty") {
                             selectedIncidentID = incident.id
                             isImporting = true
                         }
@@ -225,14 +225,15 @@ struct ContentView: View {
                 .navigationTitle("Incidenty")
                 .fileImporter(isPresented: $isImporting,
                               allowedContentTypes: [.movie, .mpeg4Movie],
-                              allowsMultipleSelection: false) { result in
+                              allowsMultipleSelection: true) { result in
                     guard let id = selectedIncidentID else { return }
                     switch result {
                     case .success(let urls):
-                        guard let url = urls.first else { return }
+                        guard let incident = store.incidents.first(where: { $0.id == id }) else { return }
                         Task {
                             do {
-                                try await store.attachVideo(from: url, to: id)
+                                let match = try await CameraFileSelection.select(from: urls, at: incident.occurredAt)
+                                try await store.attachVideo(from: match.url, to: id, recordingStart: match.startedAt)
                                 importMessage = "Originál bol skopírovaný a overený."
                             } catch {
                                 importMessage = "Import zlyhal: " + error.localizedDescription
