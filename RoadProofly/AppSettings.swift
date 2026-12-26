@@ -163,7 +163,7 @@ struct SettingsView: View {
                 Label(wifiMonitor.status, systemImage: wifiMonitor.wifiAvailable ? "wifi" : "wifi.slash")
                     .font(.footnote)
                     .foregroundStyle(wifiMonitor.wifiAvailable ? .green : .secondary)
-                Button("Použiť aktuálne pripojenú Wi-Fi") {
+                Button("Použiť aktuálne pripojenú Wi-Fi (ak iOS povolí)") {
                     settings.useCurrentWiFi()
                 }
                 Button("Vložiť názov Wi-Fi zo schránky") {
@@ -189,23 +189,23 @@ struct SettingsView: View {
                         revealWiFiPassword.toggle()
                     }
                 }
-                Text("Na iPhone nie je možné zobraziť zoznam okolitých Wi-Fi sietí priamo v aplikácii. Ak už máš sieť kamery uloženú, pripoj sa k nej v Nastavenia → Wi-Fi bez opätovného zadania hesla.")
+                Text("iOS nepovoľuje aplikáciám vypísať okolité Wi-Fi siete. Pripojenie cez systémové nastavenia funguje aj bez špeciálnych oprávnení aplikácie.")
                     .font(.footnote).foregroundStyle(.secondary)
-                DisclosureGroup("Pokročilé: automatické pripojenie (vyžaduje oprávnenie iOS)") {
+                DisclosureGroup("Pripojenie k zadanej Wi-Fi (vyžaduje oprávnenie iOS)") {
                     Button("Požiadať iOS o pripojenie") {
                         settings.joinCameraWiFi(password: wifiPassword)
                     }
                 }
-                Button("Overiť Wi-Fi rozhranie a názov siete") {
+                Button("Skontrolovať dostupnosť Wi-Fi") {
                     wifiMonitor.stop()
                     wifiMonitor.start()
                     settings.verifyCurrentCameraWiFi()
                 }
                 Text(settings.wifiVerificationMessage)
                     .font(.footnote).foregroundStyle(.secondary)
-                Text("Ak Wi-Fi rozhranie funguje, ale názov siete iOS nesprístupní, môžeš pokračovať bez zadávania hesla. Načítanie videí vyžaduje kompatibilný protokol kamery.")
+                Text("Názov siete môže zostať skrytý. Komunikáciu s kamerou overuj samostatne cez lokálnu IP adresu.")
                     .font(.footnote).foregroundStyle(.secondary)
-                DisclosureGroup("Pripojenie cez nastavenia iPhonu – bez prepisovania názvu") {
+                DisclosureGroup("Postup pripojenia cez systémové Wi-Fi") {
                     Text("1. Zapni Wi-Fi hotspot na autokamere.")
                     Text("2. Otvor na iPhone Nastavenia → Wi-Fi.")
                     Text("3. Ťukni na sieť kamery v zozname. Ak si sa už pripájal a iPhone si heslo pamätá, nemusíš ho zadávať znova.")
