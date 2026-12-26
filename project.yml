@@ -13,6 +13,13 @@ targets:
     platform: iOS
     sources:
       - path: RoadProofly
+    info:
+      properties:
+        NSBonjourServices:
+          - "_rtsp._tcp"
+          - "_http._tcp"
+          - "_https._tcp"
+          - "_onvif._tcp"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: sk.b3d.roadproofly
