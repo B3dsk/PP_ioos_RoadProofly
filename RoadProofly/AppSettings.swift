@@ -128,6 +128,7 @@ struct SettingsView: View {
     @StateObject private var buildChecker = GitHubBuildChecker()
     @StateObject private var wifiMonitor = WiFiConnectivityMonitor()
     @StateObject private var protocolDiagnostics = CameraProtocolDiagnostics()
+    @StateObject private var serviceDiscovery = CameraServiceDiscovery()
     @AppStorage("cameraLocalIP") private var cameraLocalIP = ""
 
     var body: some View {
@@ -223,6 +224,22 @@ struct SettingsView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Text("Pripojenie k Wi-Fi neznamená prístup k videám. Protokol sa overuje podľa konkrétneho modelu.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Zariadenia na lokálnej sieti") {
+                Button(serviceDiscovery.scanning ? "Zastaviť hľadanie služieb" : "Vyhľadať dostupné sieťové služby") {
+                    if serviceDiscovery.scanning { serviceDiscovery.stop() }
+                    else { serviceDiscovery.start() }
+                }
+                Text(serviceDiscovery.status).font(.footnote).foregroundStyle(.secondary)
+                ForEach(serviceDiscovery.services) { service in
+                    VStack(alignment: .leading) {
+                        Text(service.name)
+                        Text(service.type + " · " + service.domain)
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Text("Hľadanie cez Bonjour funguje iba pre zariadenia, ktoré tieto služby oznamujú. Nejde o zoznam Wi-Fi sietí ani potvrdenie kompatibility videa.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section("Diagnostika protokolu kamery") {
