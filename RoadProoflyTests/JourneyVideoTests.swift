@@ -1,5 +1,6 @@
 import AVFoundation
 import XCTest
+import PDFKit
 @testable import RoadProofly
 
 final class JourneyVideoTests: XCTestCase {
@@ -46,6 +47,19 @@ final class JourneyVideoTests: XCTestCase {
         XCTAssertTrue(playable)
         let frame = try await AVAssetImageGenerator(asset: playerAsset).image(at: .zero)
         XCTAssertEqual(frame.image.width, 64)
+
+        let clip = try await IncidentExportService.exportClip(incident: saved, eventOffsetSeconds: 1, directory: root)
+        defer { try? FileManager.default.removeItem(at: clip) }
+        let exported = AVURLAsset(url: clip)
+        let clipDuration = try await exported.load(.duration).seconds
+        XCTAssertEqual(clipDuration, 2, accuracy: 0.1)
+        let exportedFrame = try await AVAssetImageGenerator(asset: exported).image(at: .zero)
+        XCTAssertEqual(exportedFrame.image.width, 64)
+        let report = try IncidentExportService.makePDF(incident: saved)
+        defer { try? FileManager.default.removeItem(at: report) }
+        let pdf = try XCTUnwrap(PDFDocument(url: report))
+        XCTAssertTrue(pdf.string?.contains(saved.id.uuidString) == true)
+        XCTAssertEqual(try Data(contentsOf: video), try Data(contentsOf: copy))
     }
 
     @MainActor

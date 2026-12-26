@@ -15,9 +15,9 @@ enum IncidentExportError: LocalizedError {
 }
 
 enum IncidentExportService {
-    static func originalURL(for incident: RoadIncident) throws -> URL {
+    static func originalURL(for incident: RoadIncident, directory: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]) throws -> URL {
         guard let file = incident.videoFileName else { throw IncidentExportError.missingVideo }
-        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return directory
             .appendingPathComponent("Evidence", isDirectory: true)
             .appendingPathComponent(incident.id.uuidString, isDirectory: true)
             .appendingPathComponent(file)
@@ -25,8 +25,8 @@ enum IncidentExportService {
 
     /// The source recording is never modified. The source-to-incident time alignment
     /// must be supplied by the user until a camera clock connector is verified.
-    static func exportClip(incident: RoadIncident, eventOffsetSeconds: Double) async throws -> URL {
-        let source = try originalURL(for: incident)
+    static func exportClip(incident: RoadIncident, eventOffsetSeconds: Double, directory: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]) async throws -> URL {
+        let source = try originalURL(for: incident, directory: directory)
         let asset = AVURLAsset(url: source)
         let duration = try await asset.load(.duration)
         let seconds = CMTimeGetSeconds(duration)
