@@ -48,10 +48,7 @@ struct CameraLiveView: View {
             if playing, let url = validatedURL {
                 Section("Náhľad") {
                     if liveFormat == "RTSP", let rtspController {
-                        VStack(alignment: .leading) {
-                            RTSPCameraView(controller: rtspController).frame(height: 250)
-                            Text(rtspController.status).font(.footnote)
-                        }
+                        RTSPPreviewPanel(controller: rtspController)
                     } else if liveFormat == "MJPEG" {
                         MJPEGCameraWebView(url: url)
                             .frame(height: 250)
@@ -70,7 +67,7 @@ struct CameraLiveView: View {
         guard let url = URL(string: liveURL),
               (liveFormat == "RTSP" ? url.scheme?.lowercased() == "rtsp" : ["http", "https"].contains(url.scheme?.lowercased() ?? "")),
               let host = url.host, Self.isLocal(host) else {
-            message = "Zadaj platnú lokálnu HTTP/HTTPS adresu streamu."
+            message = "Zadaj platnú lokálnu adresu streamu pre vybraný formát (RTSP alebo HTTP/HTTPS)."
             return
         }
         validatedURL = url
@@ -151,6 +148,16 @@ final class RTSPPlayerController: NSObject, ObservableObject, VLCMediaPlayerDele
         }
     }
     func stop() { mediaPlayer.delegate = nil; mediaPlayer.stop() }
+}
+
+struct RTSPPreviewPanel: View {
+    @ObservedObject var controller: RTSPPlayerController
+    var body: some View {
+        VStack(alignment: .leading) {
+            RTSPCameraView(controller: controller).frame(height: 250)
+            Text(controller.status).font(.footnote).textSelection(.enabled)
+        }
+    }
 }
 
 struct RTSPCameraView: UIViewRepresentable {
