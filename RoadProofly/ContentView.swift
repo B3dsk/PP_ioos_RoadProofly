@@ -9,6 +9,7 @@ struct ContentView: View {
 
     @State private var selectedIncidentID: UUID?
     @State private var isImporting = false
+    @State private var showingPhotos = false
     @State private var selectedPhotoVideo: PhotosPickerItem?
     @State private var photoImportBusy = false
     @State private var importMessage: String?
@@ -132,6 +133,13 @@ struct ContentView: View {
                         .buttonStyle(.bordered)
                         .accessibilityLabel("Importovať video k incidentu")
 
+                        Button(photoImportBusy ? "Importujem video…" : "Vybrať video z Fotiek") {
+                            selectedIncidentID = incident.id
+                            showingPhotos = true
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(photoImportBusy)
+
                         Text(incident.latitude.map { String(format: "GPS: %.5f, %.5f", $0, incident.longitude ?? 0) } ?? "GPS: nezaznamenané")
                             .font(.caption)
                     }
@@ -180,8 +188,9 @@ struct ContentView: View {
                 } message: {
                     Text(deleteMessage ?? "")
                 }
+                .photosPicker(isPresented: $showingPhotos, selection: $selectedPhotoVideo, matching: .videos)
                 .onChange(of: selectedPhotoVideo) { _, item in
-                            guard let item else { return }
+                            guard let item, let id = selectedIncidentID else { return }
                             photoImportBusy = true
                             Task {
                                 defer {
@@ -193,7 +202,6 @@ struct ContentView: View {
                                         throw CocoaError(.fileReadUnknown)
                                     }
                                     defer { try? FileManager.default.removeItem(at: movie.url) }
-                                    guard let id = selectedIncidentID else { throw CocoaError(.fileNoSuchFile) }
                                     try await store.attachVideo(from: movie.url, to: id)
                                     importMessage = "Video z Fotiek bezpečne uložené k incidentu."
                                 } catch {
