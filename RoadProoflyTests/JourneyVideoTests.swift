@@ -1,0 +1,51 @@
+import AVFoundation
+import XCTest
+@testable import RoadProofly
+
+final class JourneyVideoTests: XCTestCase {
+    @MainActor
+    func testArchivedJourneyCanBeReopenedAndPlayed() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = IncidentStore(directory: root)
+        store.startJourney()
+        store.markIncident(location: nil)
+        let incident = try XCTUnwrap(store.incidents.first)
+        let video = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "incident", withExtension: "mp4"))
+        try await store.attachVideo(from: video, to: incident.id, recordingStart: incident.occurredAt.addingTimeInterval(-1))
+        store.stopJourney()
+
+        let reopened = IncidentStore(directory: root)
+        XCTAssertNil(reopened.activeJourneyID)
+        XCTAssertNotNil(reopened.journeys.first?.endedAt)
+        let saved = try XCTUnwrap(reopened.incidents.first)
+        XCTAssertEqual(saved.id, incident.id)
+        XCTAssertEqual(saved.cameraEventOffset, 1)
+        let filename = try XCTUnwrap(saved.videoFileName)
+        let copy = root.appendingPathComponent("Evidence").appendingPathComponent(saved.id.uuidString).appendingPathComponent(filename)
+        XCTAssertEqual(try Data(contentsOf: video), try Data(contentsOf: copy))
+        let playerAsset = AVURLAsset(url: copy)
+        let playable = try await playerAsset.load(.isPlayable)
+        XCTAssertTrue(playable)
+        let frame = try await AVAssetImageGenerator(asset: playerAsset).image(at: .zero)
+        XCTAssertEqual(frame.image.width, 64)
+    }
+
+    @MainActor
+    func testInvalidDownloadLeavesIncidentWaiting() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = IncidentStore(directory: root)
+        store.startJourney()
+        store.markIncident(location: nil)
+        let id = try XCTUnwrap(store.incidents.first?.id)
+        let file = root.appendingPathComponent("response.mp4")
+        try Data("<html>Camera offline</html>".utf8).write(to: file)
+        do {
+            try await store.attachVideo(from: file, to: id)
+            XCTFail("Invalid camera response accepted as video")
+        } catch {
+            XCTAssertNil(IncidentStore(directory: root).incidents.first?.videoFileName)
+        }
+    }
+}

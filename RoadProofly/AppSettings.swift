@@ -298,18 +298,21 @@ struct SettingsView: View {
                 ForEach(cameraRecordings) { recording in
                     VStack(alignment: .leading) {
                         Text(recording.name ?? recording.id)
-                        Button("Stiahnuť a priradiť k poslednému incidentu") {
-                            guard let incident = store.incidents.first else { return }
-                            cameraBusy = true
-                            Task {
-                                defer { cameraBusy = false }
-                                do {
-                                    let file = try await CameraHTTPService.download(recording)
-                                    defer { try? FileManager.default.removeItem(at: file) }
-                                    try store.attachVideo(from: file, to: incident.id)
-                                    settings.connectionMessage = "Video uložené k incidentu " + incident.id.uuidString
-                                } catch {
-                                    settings.connectionMessage = "Prenos zlyhal: " + error.localizedDescription
+                        Menu("Priradiť video k incidentu") {
+                            ForEach(store.incidents) { incident in
+                                Button(incident.occurredAt.formatted(date: .abbreviated, time: .standard)) {
+                                    cameraBusy = true
+                                    Task {
+                                        defer { cameraBusy = false }
+                                        do {
+                                            let file = try await CameraHTTPService.download(recording)
+                                            defer { try? FileManager.default.removeItem(at: file) }
+                                            try await store.attachVideo(from: file, to: incident.id, recordingStart: recording.startedAt)
+                                            settings.connectionMessage = "Video uložené k incidentu " + incident.id.uuidString
+                                        } catch {
+                                            settings.connectionMessage = "Prenos zlyhal: " + error.localizedDescription
+                                        }
+                                    }
                                 }
                             }
                         }

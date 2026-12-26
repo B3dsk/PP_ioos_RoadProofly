@@ -194,7 +194,7 @@ struct ContentView: View {
                                     }
                                     defer { try? FileManager.default.removeItem(at: movie.url) }
                                     guard let id = selectedIncidentID else { throw CocoaError(.fileNoSuchFile) }
-                                    try store.attachVideo(from: movie.url, to: id)
+                                    try await store.attachVideo(from: movie.url, to: id)
                                     importMessage = "Video z Fotiek bezpečne uložené k incidentu."
                                 } catch {
                                     importMessage = "Import z Fotiek zlyhal: " + error.localizedDescription
@@ -222,11 +222,13 @@ struct ContentView: View {
                     switch result {
                     case .success(let urls):
                         guard let url = urls.first else { return }
-                        do {
-                            try store.attachVideo(from: url, to: id)
-                            importMessage = "Originál bol skopírovaný a overený."
-                        } catch {
-                            importMessage = "Import zlyhal: " + error.localizedDescription
+                        Task {
+                            do {
+                                try await store.attachVideo(from: url, to: id)
+                                importMessage = "Originál bol skopírovaný a overený."
+                            } catch {
+                                importMessage = "Import zlyhal: " + error.localizedDescription
+                            }
                         }
                     case .failure(let error):
                         importMessage = "Výber videa zlyhal: " + error.localizedDescription

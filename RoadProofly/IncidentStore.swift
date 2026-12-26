@@ -1,5 +1,6 @@
 import Foundation
 import CoreLocation
+import AVFoundation
 
 enum IncidentStatus: String, Codable, CaseIterable {
     case waitingForVideo = "Čaká na video"
@@ -18,6 +19,7 @@ struct RoadIncident: Identifiable, Codable {
     var status: IncidentStatus
     var videoFileName: String?
     var videoSHA256: String?
+    var cameraEventOffset: Double?
     var videoByteCount: Int64?
     var notes: String
     var requestedSecondsBefore: Int?
@@ -63,8 +65,11 @@ final class IncidentStore: ObservableObject {
 
     private let fileURL: URL
 
-    init() {
-        let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    private let directory: URL
+    private var loadFailed = false
+
+    init(directory: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]) {
+        self.directory = directory
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         fileURL = directory.appendingPathComponent("roadproofly-incidents.json")
         load()
@@ -103,8 +108,7 @@ final class IncidentStore: ObservableObject {
             throw NSError(domain: "RoadProofly.Storage", code: 3,
                           userInfo: [NSLocalizedDescriptionKey: storageError])
         }
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let folder = support.appendingPathComponent("Evidence", isDirectory: true)
+        let folder = directory.appendingPathComponent("Evidence", isDirectory: true)
             .appendingPathComponent(id.uuidString, isDirectory: true)
         if FileManager.default.fileExists(atPath: folder.path) {
             try FileManager.default.removeItem(at: folder)
@@ -130,18 +134,33 @@ final class IncidentStore: ObservableObject {
         persist()
     }
 
-    func attachVideo(from source: URL, to incidentID: UUID) throws {
+    func attachVideo(from source: URL, to incidentID: UUID, recordingStart: Date? = nil) async throws {
+        guard !loadFailed else { throw CocoaError(.fileReadCorruptFile) }
+        let scoped = source.startAccessingSecurityScopedResource()
+        defer { if scoped { source.stopAccessingSecurityScopedResource() } }
+        let asset = AVURLAsset(url: source)
+        let duration = try await asset.load(.duration).seconds
+        let tracks = try await asset.loadTracks(withMediaType: .video)
+        guard duration.isFinite, duration > 0, !tracks.isEmpty, try await asset.load(.isPlayable) else {
+            throw IncidentExportError.invalidDuration
+        }
         guard let index = incidents.firstIndex(where: { $0.id == incidentID }) else {
             throw CocoaError(.fileNoSuchFile)
         }
-        let archive = try EvidenceArchive()
+        let archive = try EvidenceArchive(directory: directory)
         let evidence = try archive.importOriginal(from: source, incidentID: incidentID)
+        let previous = incidents[index]
+        if let recordingStart {
+            let offset = previous.occurredAt.timeIntervalSince(recordingStart)
+            if offset >= 0, offset < duration { incidents[index].cameraEventOffset = offset }
+        }
         incidents[index].videoFileName = evidence.originalFileName
         incidents[index].videoSHA256 = evidence.sha256
         incidents[index].videoByteCount = evidence.byteCount
         incidents[index].status = .imported
         persist()
         if let storageError {
+            incidents[index] = previous
             throw NSError(domain: "RoadProofly.Storage", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: storageError])
         }
@@ -163,11 +182,13 @@ final class IncidentStore: ObservableObject {
             // Never silently resume a drive after process termination.
             activeJourneyID = nil
         } catch {
+            loadFailed = true
             storageError = "Nepodarilo sa načítať uložené incidenty: \(error.localizedDescription)"
         }
     }
 
     private func persist() {
+        guard !loadFailed else { return }
         do {
             let data = try JSONEncoder().encode(RoadStoreSnapshot(incidents: incidents, journeys: journeys))
             try data.write(to: fileURL, options: [.atomic, .completeFileProtectionUnlessOpen])

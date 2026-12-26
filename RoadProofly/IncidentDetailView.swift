@@ -66,7 +66,7 @@ struct IncidentDetailView: View {
                             }
                         }
                         .disabled(isExporting)
-                        Text("Čas udalosti musíš zatiaľ zadať ručne. Aplikácia nepozná časové zarovnanie kamery.")
+                        Text(incident.cameraEventOffset == nil ? "Zadaj čas udalosti od začiatku videa." : "Čas je predvyplnený podľa hodín kamery. Skontroluj ho podľa obrazu.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     if let exportURL {
@@ -123,7 +123,10 @@ struct IncidentDetailView: View {
             }
         }
         .navigationTitle("Detail incidentu")
-        .onAppear { draftNotes = incident?.notes ?? "" }
+        .onAppear {
+            draftNotes = incident?.notes ?? ""
+            eventOffset = incident?.cameraEventOffset ?? 20
+        }
         .sheet(isPresented: $showVideo) {
             if let incident, let name = incident.videoFileName {
                 EvidencePlayerView(incidentID: incident.id, fileName: name)
