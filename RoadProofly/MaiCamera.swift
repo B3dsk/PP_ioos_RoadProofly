@@ -3,7 +3,7 @@ import CryptoKit
 import Darwin
 
 /// Wire format documented in trunone/70mai_dashcam, protocol/core.
-private final class CameraRedirectPolicy: NSObject, URLSessionTaskDelegate {
+final class CameraRedirectPolicy: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {

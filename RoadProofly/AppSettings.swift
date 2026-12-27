@@ -280,12 +280,17 @@ struct SettingsView: View {
                 Text("Pre modely s lokálnym CGI rozhraním a potvrdením na kamere.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            Section("HTTP rozhranie kamery – pokročilé") {
-                TextField("URL JSON zoznamu nahrávok", text: $settings.cameraManifestURL)
+            Section("Album BlackVue alebo HTTP zoznam") {
+                Button("Použiť adresu albumu BlackVue") {
+                    let host = cameraLocalIP.isEmpty ? "192.168.8.1" : cameraLocalIP
+                    settings.cameraManifestURL = "http://" + host + "/blackvue_vod.cgi"
+                }.disabled(cameraBusy)
+                TextField("URL zoznamu nahrávok", text: $settings.cameraManifestURL)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .keyboardType(.URL)
                 Button(cameraBusy ? "Načítavam…" : "Overiť a načítať nahrávky") {
                     cameraBusy = true
+                    cameraRecordings = []
                     Task {
                         defer { cameraBusy = false }
                         do {
@@ -300,6 +305,7 @@ struct SettingsView: View {
                     }
                 }
                 .disabled(cameraBusy)
+                Text(settings.connectionMessage).font(.footnote)
                 ForEach(cameraRecordings) { recording in
                     VStack(alignment: .leading) {
                         Text(recording.name ?? recording.id)
@@ -324,7 +330,7 @@ struct SettingsView: View {
                         .disabled(cameraBusy || store.incidents.isEmpty)
                     }
                 }
-                Text("Funguje s kamerou alebo adaptérom poskytujúcim kompatibilný JSON manifest. Podpora sa overuje podľa protokolu, nie názvu značky.")
+                Text("BlackVue používa lokálny index blackvue_vod.cgi. Pre ostatné adaptéry zadaj adresu kompatibilného JSON zoznamu.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section("Incidentné klipy") {
