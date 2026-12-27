@@ -1,0 +1,80 @@
+import SwiftUI
+
+struct MaiAlbumView: View {
+    @EnvironmentObject private var store: IncidentStore
+    @AppStorage("cameraLocalIP") private var savedHost = ""
+    @State private var address = ""
+    @State private var camera: MaiCamera?
+    @State private var token: String?
+    @State private var movies: [MaiMovie] = []
+    @State private var message = ""
+    @State private var busy = false
+    @State private var job: Task<Void, Never>?
+
+    var body: some View {
+        List {
+            Section("Párovanie cez Wi-Fi") {
+                TextField("IP adresa kamery", text: $address)
+                    .keyboardType(.decimalPad).disabled(busy || token != nil)
+                Text("Pripoj iPhone k Wi-Fi kamery. Po spustení párovania potvrď požiadavku tlačidlom na kamere.")
+                Button("Spárovať kameru") {
+                    perform {
+                        let client = try MaiCamera(host: address, clientIP: MaiCamera.wifiIP())
+                        camera?.close()
+                        camera = client
+                        message = "Potvrď prístup na kamere."
+                        token = try await client.pair()
+                        savedHost = address
+                        message = "Kamera potvrdila prístup."
+                    }
+                }.disabled(busy || token != nil)
+            }
+            if let camera, let token {
+                Section("Videá v kamere") {
+                    Text("Album otváraj pri zaparkovanom vozidle. Kamera môže počas prezerania alebo prenosu pozastaviť nahrávanie.")
+                    Button("Otvoriť album a načítať záznamy") {
+                        perform {
+                            movies = []
+                            movies = try await camera.list(token: token)
+                            message = "Počet videí: \(movies.count). Album zatvorený."
+                        }
+                    }.disabled(busy || store.activeJourneyID != nil)
+                    ForEach(movies) { movie in
+                        Menu(movie.url.lastPathComponent) {
+                            ForEach(store.incidents) { incident in
+                                Button(incident.occurredAt.formatted(date: .abbreviated, time: .standard)) {
+                                    perform {
+                                        message = "Sťahujem " + movie.url.lastPathComponent
+                                        let url = try await camera.download(movie, token: token)
+                                        defer { try? FileManager.default.removeItem(at: url) }
+                                        try await store.attachVideo(from: url, to: incident.id, recordingStart: CameraFileSelection.startTime(of: movie.url))
+                                        message = "Originál je uložený pri vybranom incidente."
+                                    }
+                                }
+                            }
+                        }.disabled(busy || store.incidents.isEmpty || store.activeJourneyID != nil)
+                    }
+                    if !movies.isEmpty && store.incidents.isEmpty { Text("Na priradenie videa najprv vytvor incident.") }
+                }
+            }
+            if !message.isEmpty { Text(message).accessibilityLabel(message) }
+            if busy { ProgressView() }
+        }
+        .navigationTitle("Album 70mai")
+        .navigationBarBackButtonHidden(busy)
+        .onAppear { address = savedHost.isEmpty ? "192.168.0.1" : savedHost }
+        .onDisappear {
+            if !busy { camera?.close(); camera = nil; token = nil; movies = [] }
+        }
+    }
+
+    private func perform(_ action: @escaping @MainActor () async throws -> Void) {
+        guard !busy else { return }
+        busy = true
+        job = Task { @MainActor in
+            defer { busy = false; job = nil }
+            do { try await action() }
+            catch { message = error.localizedDescription }
+        }
+    }
+}

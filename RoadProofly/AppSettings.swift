@@ -275,6 +275,11 @@ struct SettingsView: View {
                 Text("iOS nedovoľuje vypísať všetky systémovo spárované zariadenia. Zobrazené sú dostupné Bluetooth LE zariadenia. Ich nájdenie ešte neznamená kompatibilitu ani prístup k videu.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            Section("Album kamery") {
+                NavigationLink("Spárovať a otvoriť album 70mai") { MaiAlbumView() }
+                Text("Pre modely s lokálnym CGI rozhraním a potvrdením na kamere.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             Section("HTTP rozhranie kamery – pokročilé") {
                 TextField("URL JSON zoznamu nahrávok", text: $settings.cameraManifestURL)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
