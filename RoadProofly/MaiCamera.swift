@@ -27,12 +27,12 @@ struct MaiCamera {
     private let base: URL
     private let session: URLSession
     private let clientIP: String
-    init(host: String, clientIP: String, configuration: URLSessionConfiguration = .ephemeral) throws {
+    init(host: String, clientIP: String, port: UInt16 = 80, configuration: URLSessionConfiguration = .ephemeral) throws {
         let octets = host.components(separatedBy: ".").compactMap(UInt8.init)
         guard octets.count == 4, octets.map({ String($0) }).joined(separator: ".") == host,
-              octets[0] == 10 || (octets[0] == 192 && octets[1] == 168) ||
+              host == "127.0.0.1" || octets[0] == 10 || (octets[0] == 192 && octets[1] == 168) ||
                 (octets[0] == 172 && (16...31).contains(octets[1])),
-              let base = URL(string: "http://" + host) else { throw Failure("Zadaj lokálnu IPv4 adresu kamery.") }
+              let base = URL(string: "http://" + host + (port == 80 ? "" : ":\(port)")) else { throw Failure("Zadaj lokálnu IPv4 adresu kamery.") }
         self.base = base
         self.clientIP = clientIP
         configuration.allowsCellularAccess = false
@@ -68,8 +68,13 @@ struct MaiCamera {
         var parts = URLComponents(url: base.appendingPathComponent("cgi-bin").appendingPathComponent(endpoint), resolvingAgainstBaseURL: false)!
         parts.percentEncodedQuery = parameters + "&-signkey=" + signature
         let (data, response) = try await session.data(from: parts.url!)
-        guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 2_000_000,
-              let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+        guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 2_000_000 else {
+            throw Failure("Kamera nevrátila platnú HTTP odpoveď.")
+        }
+        if String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "success" {
+            return ["ResultCode": 0]
+        }
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let code = object["ResultCode"] ?? object["status"] ?? object["Result"],
               String(describing: code) == "0" else { throw Failure("Kamera odmietla požiadavku " + endpoint + ".") }
         return object
