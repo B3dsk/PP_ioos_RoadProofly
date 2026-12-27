@@ -3,7 +3,7 @@ name: iPhone unsigned IPA (Sideloadly)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, iphone-device-signing]
     paths:
       - ".github/workflows/iphone-ipa.yml"
       - "RoadProofly/**"
