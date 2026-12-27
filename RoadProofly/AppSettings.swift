@@ -265,12 +265,24 @@ struct SettingsView: View {
                     else { serviceDiscovery.start() }
                 }
                 Text(serviceDiscovery.status).font(.footnote).foregroundStyle(.secondary)
-                ForEach(serviceDiscovery.services) { service in
+                ForEach(serviceDiscovery.services.filter {
+                    $0.type == "_rtsp._tcp" || $0.type == "_onvif._tcp" ||
+                    $0.name.localizedCaseInsensitiveContains("camera") ||
+                    $0.name.localizedCaseInsensitiveContains("dashcam")
+                }) { service in
                     VStack(alignment: .leading) {
                         Text(service.name)
                         Text(service.type + " · " + service.domain)
                             .font(.caption).foregroundStyle(.secondary)
                     }
+                }
+                if serviceDiscovery.scanning && serviceDiscovery.services.allSatisfy({
+                    $0.type != "_rtsp._tcp" && $0.type != "_onvif._tcp" &&
+                    !$0.name.localizedCaseInsensitiveContains("camera") &&
+                    !$0.name.localizedCaseInsensitiveContains("dashcam")
+                }) {
+                    Text("Zatiaľ sa nenašla služba pripomínajúca kameru. Bežné tlačiarne a webové služby sú skryté; niektoré kamery sa cez Bonjour vôbec neoznamujú.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
                 Text("Hľadanie cez Bonjour funguje iba pre zariadenia, ktoré tieto služby oznamujú. Nejde o zoznam Wi-Fi sietí ani potvrdenie kompatibility videa.")
                     .font(.footnote).foregroundStyle(.secondary)
