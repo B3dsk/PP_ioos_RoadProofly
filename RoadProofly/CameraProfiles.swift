@@ -19,7 +19,7 @@ struct CameraProfiles: Codable {
         if let data = defaults.data(forKey: storageKey),
            let book = try? JSONDecoder().decode(Self.self, from: data),
            book.profiles.contains(where: { $0.id == book.activeID }) { return book }
-        let profile = CameraProfile(id: UUID(), name: defaults.string(forKey: "cameraSSID").flatMap { $0.isEmpty ? nil : $0 } ?? "Moja kamera", settings: [:])
+        let profile = CameraProfile(id: UUID(), name: defaults.string(forKey: "cameraSSID").flatMap { $0.isEmpty ? nil : $0 } ?? "Nepriradená kamera", settings: [:])
         let book = Self(activeID: profile.id, profiles: [profile], originalID: profile.id)
         book.save(defaults)
         return book
