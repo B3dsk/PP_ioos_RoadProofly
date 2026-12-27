@@ -56,8 +56,23 @@ final class CameraProtocolDiagnostics: ObservableObject {
                 summary = "Sieťový server odpovedal, ale nejde o HTTP."
             }
         } catch {
-            results.append(CameraProbeResult(endpoint: base, result: error.localizedDescription))
-            summary = "Na tejto adrese sa nepodarilo overiť HTTP. Kamera môže používať iný protokol alebo port."
+            // Embedded devices sometimes reject HEAD while accepting GET.
+            var fallback = URLRequest(url: url)
+            fallback.httpMethod = "GET"
+            fallback.timeoutInterval = 5
+            fallback.setValue("bytes=0-1023", forHTTPHeaderField: "Range")
+            do {
+                let (_, response) = try await session.data(for: fallback)
+                if let http = response as? HTTPURLResponse {
+                    results.append(CameraProbeResult(endpoint: base, result: "HTTP GET: " + String(http.statusCode)))
+                    summary = "HTTP odpovedá na GET. Video a kompatibilita kamery ešte nie sú potvrdené."
+                } else {
+                    summary = "Server nevrátil platnú HTTP odpoveď."
+                }
+            } catch {
+                results.append(CameraProbeResult(endpoint: base, result: error.localizedDescription))
+                summary = "HTTP HEAD ani GET neuspeli. Skontroluj Wi-Fi, IP adresu a protokol kamery."
+            }
         }
     }
 }
