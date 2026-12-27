@@ -46,6 +46,7 @@ final class CameraProtocolDiagnostics: ObservableObject {
         do {
             let (_, response) = try await session.data(for: request)
             if let http = response as? HTTPURLResponse {
+                if http.statusCode == 405 || http.statusCode == 501 { throw URLError(.unsupportedURL) }
                 results.append(CameraProbeResult(endpoint: base, result: "HTTP odpoveď: " + String(http.statusCode)))
                 let server = http.value(forHTTPHeaderField: "Server") ?? "neuvedený"
                 let type = http.value(forHTTPHeaderField: "Content-Type") ?? "neuvedený"
