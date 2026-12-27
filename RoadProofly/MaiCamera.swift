@@ -95,8 +95,12 @@ struct MaiCamera {
         let confirm = try await request("UserconfirmByBanya.cgi", parameters: "&-timestamp=" + stamp, signatureInput: stamp + salt)
         let confirmed = confirm["Result"] as? [String: Any] ?? confirm
         let active = confirmed["Token"] as? String ?? token
-        _ = try await signed("client.cgi", "&-operation=register&-ip=" + clientIP + "&-timestamp=" + timestamp, active)
+        try await register(token: active)
         return active
+    }
+
+    func register(token: String) async throws {
+        _ = try await signed("client.cgi", "&-operation=register&-ip=" + clientIP + "&-timestamp=" + timestamp, token)
     }
 
     private func album(_ open: Bool, _ token: String) async throws {

@@ -9,7 +9,7 @@ struct MaiAlbumView: View {
     @State private var movies: [MaiMovie] = []
     @State private var message = ""
     @State private var busy = false
-    @State private var job: Task<Void, Never>?
+    @State private var hasSavedPairing = false
 
     var body: some View {
         List {
@@ -17,13 +17,27 @@ struct MaiAlbumView: View {
                 TextField("IP adresa kamery", text: $address)
                     .keyboardType(.decimalPad).disabled(busy || token != nil)
                 Text("Pripoj iPhone k Wi-Fi kamery. Po spustení párovania potvrď požiadavku tlačidlom na kamere.")
-                Button("Spárovať kameru") {
+                if hasSavedPairing && token == nil {
+                    Button("Pripojiť spárovanú kameru") {
+                        perform {
+                            guard let saved = try MaiPairingStore.read(address) else {
+                                throw MaiCamera.Failure("Spáruj kameru jej fyzickým tlačidlom.")
+                            }
+                            let client = try makeClient()
+                            try await client.register(token: saved)
+                            token = saved
+                            message = "Kamera prijala uložené párovanie."
+                        }
+                    }.disabled(busy)
+                }
+                Button(hasSavedPairing ? "Spárovať znova tlačidlom kamery" : "Spárovať kameru") {
                     perform {
-                        let client = try MaiCamera(host: address, clientIP: MaiCamera.wifiIP())
-                        camera?.close()
-                        camera = client
+                        let client = try makeClient()
                         message = "Potvrď prístup na kamere."
-                        token = try await client.pair()
+                        let confirmed = try await client.pair()
+                        try MaiPairingStore.save(confirmed, host: address)
+                        token = confirmed
+                        hasSavedPairing = true
                         savedHost = address
                         message = "Kamera potvrdila prístup."
                     }
@@ -63,16 +77,26 @@ struct MaiAlbumView: View {
         .navigationTitle("Album 70mai")
         .navigationBarBackButtonHidden(busy)
         .onAppear { address = savedHost.isEmpty ? "192.168.0.1" : savedHost }
+        .onChange(of: address, initial: true) { _, host in
+            hasSavedPairing = (try? MaiPairingStore.read(host)) != nil
+        }
         .onDisappear {
             if !busy { camera?.close(); camera = nil; token = nil; movies = [] }
         }
     }
 
+    private func makeClient() throws -> MaiCamera {
+        let client = try MaiCamera(host: address, clientIP: MaiCamera.wifiIP())
+        camera?.close()
+        camera = client
+        return client
+    }
+
     private func perform(_ action: @escaping @MainActor () async throws -> Void) {
         guard !busy else { return }
         busy = true
-        job = Task { @MainActor in
-            defer { busy = false; job = nil }
+        Task { @MainActor in
+            defer { busy = false }
             do { try await action() }
             catch { message = error.localizedDescription }
         }
