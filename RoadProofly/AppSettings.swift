@@ -117,7 +117,7 @@ final class AppSettings: ObservableObject {
                     self?.showManualWiFiHelp = true
                     self?.wifiInstructionsVisible = true
                     if nsError.domain == "NEHotspotConfigurationErrorDomain" && nsError.code == 8 {
-                        self?.connectionMessage += " Automatické pripojenie nie je dostupné. Použi systémové Nastavenia → Wi-Fi."
+                        self?.connectionMessage += " iOS odmietol automatické pripojenie. Ak je Wi-Fi už pripojená, použi Overiť kameru na aktuálnej Wi-Fi."
                     }
                 } else {
                     self?.connectionMessage = "iOS prijal žiadosť o Wi-Fi. Komunikácia s kamerou zatiaľ NIE JE overená."
@@ -214,6 +214,20 @@ struct SettingsView: View {
                 DisclosureGroup("Pripojenie k zadanej Wi-Fi (vyžaduje oprávnenie iOS)") {
                     Button("Požiadať iOS o pripojenie") {
                         settings.joinCameraWiFi(password: wifiPassword)
+                    }
+                }
+                Button("Overiť kameru na aktuálnej Wi-Fi (bez opätovného pripájania)") {
+                    wifiMonitor.stop()
+                    wifiMonitor.start()
+                    let host = cameraLocalIP.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if host.isEmpty {
+                        settings.connectionMessage = "Najprv zadaj lokálnu IP adresu kamery v sekcii Diagnostika protokolu kamery."
+                    } else {
+                        settings.connectionMessage = "Overujem komunikáciu na aktuálnej Wi-Fi bez zmeny pripojenia…"
+                        Task {
+                            await protocolDiagnostics.diagnose(host: host)
+                            settings.connectionMessage = protocolDiagnostics.summary
+                        }
                     }
                 }
                 Button("Skontrolovať dostupnosť Wi-Fi") {
