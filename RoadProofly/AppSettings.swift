@@ -25,16 +25,24 @@ final class AppSettings: ObservableObject {
     @AppStorage("secondsAfter") var secondsAfter = 20
     @AppStorage("allowCellularTransfer") var allowCellularTransfer = false
     @AppStorage("redactBeforeSharing") var redactBeforeSharing = true
-    init() {
-        let defaults = UserDefaults.standard
-        if defaults.string(forKey: "cameraBrand") == "70mai" &&
-            defaults.string(forKey: "cameraModel") == "3K" {
-            defaults.set("Iná", forKey: "cameraBrand")
-            defaults.set("", forKey: "cameraModel")
-        }
-        if defaults.string(forKey: "cameraLiveURL") == "rtsp://192.168.0.1:554/livestream/12" {
-            defaults.set("", forKey: "cameraLiveURL")
-        }
+    @Published var cameraProfiles = CameraProfiles.load(.standard)
+
+    func selectCamera(_ id: UUID) {
+        cameraProfiles.select(id, defaults: .standard)
+        resetConnectionState()
+    }
+
+    func addCamera(_ name: String) {
+        cameraProfiles.add(name, defaults: .standard)
+        resetConnectionState()
+    }
+
+    private func resetConnectionState() {
+        connectionMessage = "Pripojenie neoverené"
+        currentWiFiMessage = ""
+        wifiVerificationMessage = "Wi-Fi kamery neoverená"
+        showManualWiFiHelp = false
+        wifiInstructionsVisible = false
     }
 
     @Published var connectionMessage = "Pripojenie neoverené"
@@ -44,9 +52,10 @@ final class AppSettings: ObservableObject {
     @Published var wifiVerificationMessage = "Wi-Fi kamery neoverená"
 
     func useCurrentWiFi() {
+        let profileID = cameraProfiles.activeID
         NEHotspotNetwork.fetchCurrent { [weak self] network in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, self.cameraProfiles.activeID == profileID else { return }
                 if let ssid = network?.ssid, !ssid.isEmpty {
                     self.cameraSSID = ssid
                     self.currentWiFiMessage = "Načítaná aktuálna sieť: " + ssid
@@ -58,10 +67,11 @@ final class AppSettings: ObservableObject {
     }
 
     func verifyCurrentCameraWiFi() {
+        let profileID = cameraProfiles.activeID
         let expected = cameraSSID.trimmingCharacters(in: .whitespacesAndNewlines)
         NEHotspotNetwork.fetchCurrent { [weak self] network in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, self.cameraProfiles.activeID == profileID else { return }
                 guard let actual = network?.ssid, !actual.isEmpty else {
                     self.wifiVerificationMessage = "iOS neposkytol názov aktuálnej Wi-Fi. Pri Sideloadly môže chýbať oprávnenie Access WiFi Information. Skontroluj pripojenie ručne v Nastavenia → Wi-Fi."
                     return
@@ -80,6 +90,7 @@ final class AppSettings: ObservableObject {
     }
 
     func joinCameraWiFi(password: String) {
+        let profileID = cameraProfiles.activeID
         let ssid = cameraSSID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !ssid.isEmpty else {
             connectionMessage = "Zadaj názov Wi-Fi siete kamery (SSID)."
@@ -99,6 +110,7 @@ final class AppSettings: ObservableObject {
         connectionMessage = "Žiadosť o pripojenie odoslaná…"
         NEHotspotConfigurationManager.shared.apply(configuration) { [weak self] error in
             Task { @MainActor in
+                guard self?.cameraProfiles.activeID == profileID else { return }
                 if let error {
                     let nsError = error as NSError
                     self?.connectionMessage = "Wi-Fi chyba (kód " + String(nsError.code) + "): " + error.localizedDescription
@@ -117,6 +129,8 @@ final class AppSettings: ObservableObject {
 
 struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
+    @State private var newCameraName = ""
+    @State private var addingCamera = false
     @State private var wifiPassword = ""
     @State private var revealWiFiPassword = false
     @EnvironmentObject private var store: IncidentStore
@@ -124,6 +138,7 @@ struct SettingsView: View {
     @State private var backupMessage: String?
     @State private var cameraRecordings: [CameraRecording] = []
     @State private var cameraBusy = false
+    @AppStorage("cameraBLEIdentifier") private var savedBluetoothID = ""
     @StateObject private var bluetooth = BluetoothCameraDiscovery()
     @StateObject private var buildChecker = GitHubBuildChecker()
     @StateObject private var wifiMonitor = WiFiConnectivityMonitor()
@@ -141,6 +156,18 @@ struct SettingsView: View {
                 }
                 Toggle("Úvodné nastavenie dokončené", isOn: $settings.setupComplete)
             }
+            Section("Moje kamery") {
+                Picker("Aktívna kamera", selection: Binding(get: { settings.cameraProfiles.activeID }, set: settings.selectCamera)) {
+                    ForEach(settings.cameraProfiles.profiles) { profile in Text(profile.name).tag(profile.id) }
+                }
+                Button("Pridať ďalšiu kameru") { newCameraName = ""; addingCamera = true }
+            }.disabled(cameraBusy || store.activeJourneyID != nil)
+            .alert("Nová kamera", isPresented: $addingCamera) {
+                TextField("Názov kamery alebo vozidla", text: $newCameraName)
+                Button("Pridať") { settings.addCamera(newCameraName.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                    .disabled(newCameraName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button("Zrušiť", role: .cancel) {}
+            }
             Section("Palubná kamera") {
                 Picker("Značka", selection: $settings.cameraBrand) {
                     ForEach(CameraCatalog.brands) { brand in
@@ -148,14 +175,6 @@ struct SettingsView: View {
                     }
                 }
                 TextField("Model kamery (voliteľné)", text: $settings.cameraModel)
-                Button("Odpojiť profil kamery a vybrať inú") {
-                    settings.cameraBrand = "Iná"
-                    settings.cameraModel = ""
-                    settings.cameraSSID = ""
-                    settings.cameraManifestURL = ""
-                    cameraLocalIP = ""
-                    settings.connectionMessage = "Profil kamery vymazaný. Pripravené na nové zariadenie."
-                }
                 Text("Podpora videa sa overuje samostatne pre každý model. Dostupnosť značky v zozname neznamená funkčnú integráciu.")
                     .font(.footnote).foregroundStyle(.secondary)
                 TextField("Wi-Fi názov siete (SSID)", text: $settings.cameraSSID)
@@ -264,10 +283,20 @@ struct SettingsView: View {
                 Button(bluetooth.scanning ? "Zastaviť hľadanie" : "Vyhľadať Bluetooth LE zariadenia") {
                     if bluetooth.scanning { bluetooth.stop() } else { bluetooth.begin() }
                 }
+                if let id = UUID(uuidString: savedBluetoothID), bluetooth.selected == nil {
+                    Button("Pripojiť uložené Bluetooth zariadenie") {
+                        bluetooth.begin()
+                        bluetooth.connect(id)
+                    }
+                }
+                if bluetooth.selected != nil {
+                    Button("Odpojiť Bluetooth zariadenie") { bluetooth.disconnect() }
+                }
                 Text(bluetooth.status).font(.footnote).foregroundStyle(.secondary)
                 ForEach(bluetooth.devices) { device in
                     VStack(alignment: .leading) {
-                        Text(device.name)
+                        Button(device.name) { bluetooth.connect(device.id) }
+                            .disabled(bluetooth.selected != nil)
                         Text("Signál: " + String(device.rssi) + " dBm")
                             .font(.caption).foregroundStyle(.secondary)
                     }
@@ -374,7 +403,10 @@ struct SettingsView: View {
         }
         .navigationTitle("Nastavenia")
         .onAppear { wifiMonitor.start() }
-        .onDisappear { wifiMonitor.stop() }
+        .onChange(of: bluetooth.connected) { _, id in
+            if let id { savedBluetoothID = id.uuidString }
+        }
+        .onDisappear { wifiMonitor.stop(); bluetooth.stop(); bluetooth.disconnect() }
         .fileImporter(isPresented: $selectingBackupFolder, allowedContentTypes: [.folder]) { result in
             switch result {
             case .success(let folder):

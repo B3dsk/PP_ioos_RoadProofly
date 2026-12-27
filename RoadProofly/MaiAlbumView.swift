@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct MaiAlbumView: View {
+    @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var store: IncidentStore
     @AppStorage("cameraLocalIP") private var savedHost = ""
     @State private var address = ""
@@ -20,7 +21,7 @@ struct MaiAlbumView: View {
                 if hasSavedPairing && token == nil {
                     Button("Pripojiť spárovanú kameru") {
                         perform {
-                            guard let saved = try MaiPairingStore.read(address) else {
+                            guard let saved = try MaiPairingStore.read(settings.cameraProfiles.pairingAccount(host: address)) else {
                                 throw MaiCamera.Failure("Spáruj kameru jej fyzickým tlačidlom.")
                             }
                             let client = try makeClient()
@@ -35,7 +36,7 @@ struct MaiAlbumView: View {
                         let client = try makeClient()
                         message = "Potvrď prístup na kamere."
                         let confirmed = try await client.pair()
-                        try MaiPairingStore.save(confirmed, host: address)
+                        try MaiPairingStore.save(confirmed, host: settings.cameraProfiles.pairingAccount(host: address))
                         token = confirmed
                         hasSavedPairing = true
                         savedHost = address
@@ -78,7 +79,7 @@ struct MaiAlbumView: View {
         .navigationBarBackButtonHidden(busy)
         .onAppear { address = savedHost.isEmpty ? "192.168.0.1" : savedHost }
         .onChange(of: address, initial: true) { _, host in
-            hasSavedPairing = (try? MaiPairingStore.read(host)) != nil
+            hasSavedPairing = (try? MaiPairingStore.read(settings.cameraProfiles.pairingAccount(host: host))) != nil
         }
         .onDisappear {
             if !busy { camera?.close(); camera = nil; token = nil; movies = [] }

@@ -75,7 +75,7 @@ struct ContentView: View {
                             }
                         }
                         NavigationLink {
-                            CameraLiveView()
+                            CameraLiveView().id(settings.cameraProfiles.activeID)
                         } label: {
                             Label("Živý obraz kamery (bez zvuku)", systemImage: "video")
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -274,13 +274,13 @@ struct ContentView: View {
             }
             .tabItem { Label("Jazdy", systemImage: "clock.arrow.circlepath") }
 
-            NavigationStack { SettingsView() }
+            NavigationStack { SettingsView().id(settings.cameraProfiles.activeID) }
                 .tabItem { Label("Nastavenia", systemImage: "gearshape") }
         }
         .onAppear { showSetup = !settings.setupComplete }
         .sheet(isPresented: $showSetup) {
             NavigationStack {
-                SettingsView()
+                SettingsView().id(settings.cameraProfiles.activeID)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Dokončiť") {
