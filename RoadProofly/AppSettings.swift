@@ -285,7 +285,6 @@ struct SettingsView: View {
                 }
                 if let id = UUID(uuidString: savedBluetoothID), bluetooth.selected == nil {
                     Button("Pripojiť uložené Bluetooth zariadenie") {
-                        bluetooth.begin()
                         bluetooth.connect(id)
                     }
                 }

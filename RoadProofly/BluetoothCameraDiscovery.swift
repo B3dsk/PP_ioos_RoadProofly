@@ -20,9 +20,16 @@ final class BluetoothCameraDiscovery: NSObject, ObservableObject, CBCentralManag
 
     @Published private(set) var selected: UUID?
     @Published private(set) var connected: UUID?
+    private var pendingReconnect: UUID?
     private var timeout: Task<Void, Never>?
 
     func connect(_ id: UUID) {
+        if central == nil || central?.state == .unknown || central?.state == .resetting {
+            pendingReconnect = id
+            if central == nil { begin() }
+            status = "Čakám na Bluetooth…"
+            return
+        }
         guard selected == nil, let central, central.state == .poweredOn,
               let peripheral = known[id] ?? central.retrievePeripherals(withIdentifiers: [id]).first else {
             status = "Spusti vyhľadávanie a skús pripojenie znova."
@@ -42,6 +49,7 @@ final class BluetoothCameraDiscovery: NSObject, ObservableObject, CBCentralManag
     }
 
     func disconnect() {
+        pendingReconnect = nil
         timeout?.cancel()
         if let selected, let device = known[selected] { central?.cancelPeripheralConnection(device) }
         selected = nil
@@ -95,7 +103,11 @@ final class BluetoothCameraDiscovery: NSObject, ObservableObject, CBCentralManag
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         if central.state != .poweredOn { selected = nil; connected = nil; scanning = false; timeout?.cancel() }
         switch central.state {
-        case .poweredOn: scanIfReady()
+        case .poweredOn:
+            if let id = pendingReconnect {
+                pendingReconnect = nil
+                connect(id)
+            } else { scanIfReady() }
         case .poweredOff: status = "Zapni Bluetooth v iPhone."
         case .unauthorized: status = "Bluetooth nemá povolenie v nastaveniach iOS."
         case .unsupported: status = "Bluetooth LE nie je podporované."
