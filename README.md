@@ -24,3 +24,12 @@ V GitHub Actions otvor úspešný beh **iPhone unsigned IPA (Sideloadly)**. Stia
 ## Prvá skúška
 
 Na zaparkovanom vozidle spusti jazdu, označ incident a jazdu ukonči. Otvor incident, priraď MP4 zo Súborov a po opätovnom spustení skontroluj incident aj video. Pre spojenie s kamerou sa pripoj na jej Wi-Fi a povoľ aplikácii lokálnu sieť. Živý obraz vyžaduje dostupnú adresu streamu podporovanú konkrétnou kamerou. Zhoda názvu siete sama nepotvrdzuje prehrávanie.
+
+## Priamy prenos z kamery
+
+- **70mai CGI s potvrdením na kamere.** Na zaparkovanom vozidle pripoj iPhone k Wi-Fi kamery a povoľ lokálnu sieť. V Nastaveniach RoadProofly otvor **Spárovať a otvoriť album 70mai**, skontroluj IP adresu a potvrď párovanie fyzickým tlačidlom kamery. Pri ďalšom pripojení možno použiť párovanie z Kľúčenky. Album môže počas čítania pozastaviť nahrávanie. Po výpadku siete skontroluj stav nahrávania na kamere. Vyber video a incident, ku ktorému sa má originál uložiť. Aplikácia kontroluje počet prenesených bajtov voči údaju z kamery.
+- **BlackVue s lokálnym indexom.** V časti **Album BlackVue alebo HTTP zoznam** vyber adresu albumu, prípadne oprav IP adresu podľa kamery. Načítaj nahrávky a priraď vybraný súbor k incidentu.
+- **Živý obraz.** Na karte Jazda otvor živý obraz a zadaj lokálnu adresu RTSP, HLS alebo MJPEG uvedenú pre konkrétny model.
+- **Kompatibilita.** Sprístupnené protokoly závisia od modelu a firmvéru. Komunikácia s fyzickou 70mai M310 Plus 3K ani s konkrétnou BlackVue zatiaľ nebola v tomto projekte potvrdená.
+
+Referencie pre lokálne rozhrania: [70mai CGI](https://github.com/trunone/70mai_dashcam) a [BlackVue VOD](https://github.com/PhilRW/blackvue-download).
