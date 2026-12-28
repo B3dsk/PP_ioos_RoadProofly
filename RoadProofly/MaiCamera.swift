@@ -67,7 +67,9 @@ struct MaiCamera {
         let signature = Insecure.MD5.hash(data: Data(signatureInput.utf8)).map { String(format: "%02x", $0) }.joined()
         var parts = URLComponents(url: base.appendingPathComponent("cgi-bin").appendingPathComponent(endpoint), resolvingAgainstBaseURL: false)!
         parts.percentEncodedQuery = parameters + "&-signkey=" + signature
-        let (data, response) = try await session.data(from: parts.url!)
+        var signedRequest = URLRequest(url: parts.url!)
+        signedRequest.timeoutInterval = 18
+        let (data, response) = try await session.data(for: signedRequest)
         guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 2_000_000 else {
             throw Failure("Kamera nevrátila platnú HTTP odpoveď.")
         }
