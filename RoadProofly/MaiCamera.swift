@@ -132,7 +132,6 @@ struct MaiCamera {
                       let count = Int(String(describing: category["count"] ?? "")), count > 0 else { continue }
                 guard count <= 100_000 else { throw Failure("Neplatný počet záznamov.") }
                 for start in stride(from: 1, through: count, by: 100) {
-                    try await album(true, token)
                     let params = "&-start=\(start)&-end=\(min(start + 99, count))&-type=\(type)&-timestamp=\(timestamp)"
                     let page = try await signed("getfilelist.cgi", params, token)
                     guard let rows = page["Result"] as? [[String: Any]] else { throw Failure("Neplatná stránka albumu.") }
