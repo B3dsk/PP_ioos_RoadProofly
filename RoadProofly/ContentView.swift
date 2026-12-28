@@ -9,6 +9,7 @@ struct ContentView: View {
 
     @State private var selectedIncidentID: UUID?
     @State private var isImporting = false
+    @State private var showingPhotos = false
     @State private var selectedPhotoVideo: PhotosPickerItem?
     @State private var photoImportBusy = false
     @State private var importMessage: String?
@@ -36,12 +37,16 @@ struct ContentView: View {
                                 Button(isDriving ? "Ukončiť jazdu" : "Spustiť jazdu") {
                                     if isDriving {
                                         store.stopJourney()
-                                        location.stop()
-                                        motion.stop()
+                                        if store.activeJourneyID == nil {
+                                            location.stop()
+                                            motion.stop()
+                                        }
                                     } else {
                                         store.startJourney()
-                                        location.start()
-                                        if settings.captureMode == CaptureMode.combined.rawValue { motion.start() }
+                                        if store.activeJourneyID != nil {
+                                            location.start()
+                                            if settings.captureMode == CaptureMode.combined.rawValue { motion.start() }
+                                        }
                                     }
                                 }
                                 .buttonStyle(.borderedProminent)
@@ -51,7 +56,7 @@ struct ContentView: View {
                         }
 
                         Button {
-                            store.markIncident(location: location.lastLocation, secondsBefore: settings.secondsBefore, secondsAfter: settings.secondsAfter)
+                            store.markIncident(location: location.currentLocation, secondsBefore: settings.secondsBefore, secondsAfter: settings.secondsAfter)
                         } label: {
                             Label("OZNAČIŤ INCIDENT", systemImage: "exclamationmark.triangle.fill")
                                 .font(.title3.bold())
@@ -67,14 +72,14 @@ struct ContentView: View {
                                 Text("Automatické vyhodnotenie je experimentálne a môže byť nepresné.")
                                     .font(.footnote).foregroundStyle(.secondary)
                                 Button("Potvrdiť a uložiť incident") {
-                                    store.markIncident(location: location.lastLocation, secondsBefore: settings.secondsBefore, secondsAfter: settings.secondsAfter)
+                                    store.markIncident(location: location.currentLocation, secondsBefore: settings.secondsBefore, secondsAfter: settings.secondsAfter)
                                     motion.dismissCandidate()
                                 }
                                 Button("Ignorovať") { motion.dismissCandidate() }
                             }
                         }
                         NavigationLink {
-                            CameraLiveView()
+                            CameraLiveView().id(settings.cameraProfiles.activeID)
                         } label: {
                             Label("Živý obraz kamery (bez zvuku)", systemImage: "video")
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -82,7 +87,7 @@ struct ContentView: View {
                         .buttonStyle(.bordered)
                         GroupBox("Stav") {
                             VStack(alignment: .leading, spacing: 8) {
-                                Label(location.lastLocation == nil ? "GPS: bez aktuálnej polohy" : "GPS: poloha dostupná",
+                                Label(location.currentLocation == nil ? "GPS: bez aktuálnej polohy" : "GPS: poloha dostupná",
                                       systemImage: "location")
                                 Label("Kamera: " + settings.connectionMessage, systemImage: "wifi")
                                 Label("Incidenty: \(store.incidents.count)", systemImage: "tray.full")
@@ -96,7 +101,7 @@ struct ContentView: View {
                         if let error = location.locationError {
                             Text("GPS: \(error)").foregroundStyle(.secondary)
                         }
-                        Text("Upozornenie: funkcie na pozadí a 70mai zatiaľ nie sú implementované. Počas jazdy nemanipulujte s telefónom.")
+                        Text("Automatické získanie videa a fungovanie na pozadí nie sú overené. Prístup ku kamere závisí od modelu. Počas jazdy nemanipulujte s telefónom.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -125,12 +130,19 @@ struct ContentView: View {
                         NavigationLink("Detail, mapa a poznámky") {
                             IncidentDetailView(incidentID: incident.id)
                         }
-                        Button("Priradiť originálne video") {
+                        Button("Vybrať video alebo úseky z karty") {
                             selectedIncidentID = incident.id
                             isImporting = true
                         }
                         .buttonStyle(.bordered)
                         .accessibilityLabel("Importovať video k incidentu")
+
+                        Button(photoImportBusy ? "Importujem video…" : "Vybrať video z Fotiek") {
+                            selectedIncidentID = incident.id
+                            showingPhotos = true
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(photoImportBusy)
 
                         Text(incident.latitude.map { String(format: "GPS: %.5f, %.5f", $0, incident.longitude ?? 0) } ?? "GPS: nezaznamenané")
                             .font(.caption)
@@ -180,8 +192,9 @@ struct ContentView: View {
                 } message: {
                     Text(deleteMessage ?? "")
                 }
+                .photosPicker(isPresented: $showingPhotos, selection: $selectedPhotoVideo, matching: .videos)
                 .onChange(of: selectedPhotoVideo) { _, item in
-                            guard let item else { return }
+                            guard let item, let id = selectedIncidentID else { return }
                             photoImportBusy = true
                             Task {
                                 defer {
@@ -193,8 +206,7 @@ struct ContentView: View {
                                         throw CocoaError(.fileReadUnknown)
                                     }
                                     defer { try? FileManager.default.removeItem(at: movie.url) }
-                                    guard let id = selectedIncidentID else { throw CocoaError(.fileNoSuchFile) }
-                                    try store.attachVideo(from: movie.url, to: id)
+                                    try await store.attachVideo(from: movie.url, to: id)
                                     importMessage = "Video z Fotiek bezpečne uložené k incidentu."
                                 } catch {
                                     importMessage = "Import z Fotiek zlyhal: " + error.localizedDescription
@@ -217,16 +229,19 @@ struct ContentView: View {
                 .navigationTitle("Incidenty")
                 .fileImporter(isPresented: $isImporting,
                               allowedContentTypes: [.movie, .mpeg4Movie],
-                              allowsMultipleSelection: false) { result in
+                              allowsMultipleSelection: true) { result in
                     guard let id = selectedIncidentID else { return }
                     switch result {
                     case .success(let urls):
-                        guard let url = urls.first else { return }
-                        do {
-                            try store.attachVideo(from: url, to: id)
-                            importMessage = "Originál bol skopírovaný a overený."
-                        } catch {
-                            importMessage = "Import zlyhal: " + error.localizedDescription
+                        guard let incident = store.incidents.first(where: { $0.id == id }) else { return }
+                        Task {
+                            do {
+                                let match = try await CameraFileSelection.select(from: urls, at: incident.occurredAt)
+                                try await store.attachVideo(from: match.url, to: id, recordingStart: match.startedAt)
+                                importMessage = "Originál bol skopírovaný a overený."
+                            } catch {
+                                importMessage = "Import zlyhal: " + error.localizedDescription
+                            }
                         }
                     case .failure(let error):
                         importMessage = "Výber videa zlyhal: " + error.localizedDescription
@@ -263,13 +278,13 @@ struct ContentView: View {
             }
             .tabItem { Label("Jazdy", systemImage: "clock.arrow.circlepath") }
 
-            NavigationStack { SettingsView() }
+            NavigationStack { SettingsView().id(settings.cameraProfiles.activeID) }
                 .tabItem { Label("Nastavenia", systemImage: "gearshape") }
         }
         .onAppear { showSetup = !settings.setupComplete }
         .sheet(isPresented: $showSetup) {
             NavigationStack {
-                SettingsView()
+                SettingsView().id(settings.cameraProfiles.activeID)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Dokončiť") {

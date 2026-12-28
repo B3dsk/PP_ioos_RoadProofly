@@ -3,7 +3,7 @@ name: iPhone unsigned IPA (Sideloadly)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, iphone-device-signing]
     paths:
       - ".github/workflows/iphone-ipa.yml"
       - "RoadProofly/**"
@@ -19,14 +19,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
       - name: Generate RoadProofly app icon
         run: swift scripts/generate_app_icon.swift RoadProofly/Assets.xcassets/AppIcon.appiconset/AppIcon.png
       - name: Generate iOS project
         run: xcodegen generate
       - name: Install RTSP playback dependency
         run: |
-          gem install cocoapods --no-document
           pod install --repo-update
       - name: Build unsigned iPhone app
         run: |

@@ -28,11 +28,18 @@ enum CameraHTTPError: LocalizedError {
 }
 
 struct CameraHTTPService {
+    private static let localSession: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.allowsCellularAccess = false
+        config.urlCache = nil
+        return URLSession(configuration: config, delegate: CameraRedirectPolicy(), delegateQueue: nil)
+    }()
+
     private static func localHost(_ host: String) -> Bool {
         let h = host.lowercased()
         if h == "localhost" || h == "127.0.0.1" || h.hasSuffix(".local") { return true }
-        let parts = h.split(separator: ".").compactMap { Int($0) }
-        guard parts.count == 4, parts.allSatisfy({ (0...255).contains($0) }) else { return false }
+        let parts = h.components(separatedBy: ".").compactMap(UInt8.init)
+        guard parts.count == 4, parts.map({ String($0) }).joined(separator: ".") == h else { return false }
         return parts[0] == 10 || (parts[0] == 192 && parts[1] == 168) ||
                (parts[0] == 172 && (16...31).contains(parts[1]))
     }
@@ -51,9 +58,12 @@ struct CameraHTTPService {
         var request = URLRequest(url: manifestURL)
         request.timeoutInterval = 12
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await localSession.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200,
               data.count <= 2_000_000 else { throw CameraHTTPError.badResponse }
+        if manifestURL.lastPathComponent == "blackvue_vod.cgi" {
+            return try blackVueRecordings(data, at: manifestURL)
+        }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let manifest = try decoder.decode(CameraManifest.self, from: data)
@@ -62,9 +72,26 @@ struct CameraHTTPService {
         return manifest.recordings
     }
 
+    static func blackVueRecordings(_ data: Data, at endpoint: URL) throws -> [CameraRecording] {
+        try validate(endpoint)
+        guard let index = String(data: data, encoding: .utf8) else { throw CameraHTTPError.badResponse }
+        var seen = Set<String>()
+        var movies = [CameraRecording]()
+        for line in index.components(separatedBy: .newlines) {
+            guard let field = line.components(separatedBy: ",").first, field.hasPrefix("n:/Record/") else { continue }
+            let name = String(field.dropFirst("n:/Record/".count))
+            guard !name.contains("/"), !name.contains("\\"), !name.contains("%"), name.lowercased().hasSuffix(".mp4"),
+                  seen.insert(name).inserted else { continue }
+            let url = endpoint.deletingLastPathComponent().appendingPathComponent("Record").appendingPathComponent(name)
+            movies.append(CameraRecording(id: url.absoluteString, url: url, startedAt: nil, durationSeconds: nil, name: name))
+        }
+        guard !movies.isEmpty else { throw CameraHTTPError.noRecordings }
+        return movies
+    }
+
     static func download(_ recording: CameraRecording) async throws -> URL {
         try validate(recording.url)
-        let (temporary, response) = try await URLSession.shared.download(from: recording.url)
+        let (temporary, response) = try await localSession.download(from: recording.url)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
             throw CameraHTTPError.badResponse
         }

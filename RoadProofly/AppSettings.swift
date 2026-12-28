@@ -25,16 +25,24 @@ final class AppSettings: ObservableObject {
     @AppStorage("secondsAfter") var secondsAfter = 20
     @AppStorage("allowCellularTransfer") var allowCellularTransfer = false
     @AppStorage("redactBeforeSharing") var redactBeforeSharing = true
-    init() {
-        let defaults = UserDefaults.standard
-        if defaults.string(forKey: "cameraBrand") == "70mai" &&
-            defaults.string(forKey: "cameraModel") == "3K" {
-            defaults.set("Iná", forKey: "cameraBrand")
-            defaults.set("", forKey: "cameraModel")
-        }
-        if defaults.string(forKey: "cameraLiveURL") == "rtsp://192.168.0.1:554/livestream/12" {
-            defaults.set("", forKey: "cameraLiveURL")
-        }
+    @Published var cameraProfiles = CameraProfiles.load(.standard)
+
+    func selectCamera(_ id: UUID) {
+        cameraProfiles.select(id, defaults: .standard)
+        resetConnectionState()
+    }
+
+    func addCamera(_ name: String) {
+        cameraProfiles.add(name, defaults: .standard)
+        resetConnectionState()
+    }
+
+    private func resetConnectionState() {
+        connectionMessage = "Pripojenie neoverené"
+        currentWiFiMessage = ""
+        wifiVerificationMessage = "Wi-Fi kamery neoverená"
+        showManualWiFiHelp = false
+        wifiInstructionsVisible = false
     }
 
     @Published var connectionMessage = "Pripojenie neoverené"
@@ -44,9 +52,10 @@ final class AppSettings: ObservableObject {
     @Published var wifiVerificationMessage = "Wi-Fi kamery neoverená"
 
     func useCurrentWiFi() {
+        let profileID = cameraProfiles.activeID
         NEHotspotNetwork.fetchCurrent { [weak self] network in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, self.cameraProfiles.activeID == profileID else { return }
                 if let ssid = network?.ssid, !ssid.isEmpty {
                     self.cameraSSID = ssid
                     self.currentWiFiMessage = "Načítaná aktuálna sieť: " + ssid
@@ -58,10 +67,11 @@ final class AppSettings: ObservableObject {
     }
 
     func verifyCurrentCameraWiFi() {
+        let profileID = cameraProfiles.activeID
         let expected = cameraSSID.trimmingCharacters(in: .whitespacesAndNewlines)
         NEHotspotNetwork.fetchCurrent { [weak self] network in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, self.cameraProfiles.activeID == profileID else { return }
                 guard let actual = network?.ssid, !actual.isEmpty else {
                     self.wifiVerificationMessage = "iOS neposkytol názov aktuálnej Wi-Fi. Pri Sideloadly môže chýbať oprávnenie Access WiFi Information. Skontroluj pripojenie ručne v Nastavenia → Wi-Fi."
                     return
@@ -80,6 +90,7 @@ final class AppSettings: ObservableObject {
     }
 
     func joinCameraWiFi(password: String) {
+        let profileID = cameraProfiles.activeID
         let ssid = cameraSSID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !ssid.isEmpty else {
             connectionMessage = "Zadaj názov Wi-Fi siete kamery (SSID)."
@@ -99,13 +110,14 @@ final class AppSettings: ObservableObject {
         connectionMessage = "Žiadosť o pripojenie odoslaná…"
         NEHotspotConfigurationManager.shared.apply(configuration) { [weak self] error in
             Task { @MainActor in
+                guard self?.cameraProfiles.activeID == profileID else { return }
                 if let error {
                     let nsError = error as NSError
                     self?.connectionMessage = "Wi-Fi chyba (kód " + String(nsError.code) + "): " + error.localizedDescription
                     self?.showManualWiFiHelp = true
                     self?.wifiInstructionsVisible = true
                     if nsError.domain == "NEHotspotConfigurationErrorDomain" && nsError.code == 8 {
-                        self?.connectionMessage += " Automatické pripojenie nie je dostupné. Použi systémové Nastavenia → Wi-Fi."
+                        self?.connectionMessage += " iOS odmietol automatické pripojenie. Ak je Wi-Fi už pripojená, použi Overiť kameru na aktuálnej Wi-Fi."
                     }
                 } else {
                     self?.connectionMessage = "iOS prijal žiadosť o Wi-Fi. Komunikácia s kamerou zatiaľ NIE JE overená."
@@ -117,6 +129,8 @@ final class AppSettings: ObservableObject {
 
 struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
+    @State private var newCameraName = ""
+    @State private var addingCamera = false
     @State private var wifiPassword = ""
     @State private var revealWiFiPassword = false
     @EnvironmentObject private var store: IncidentStore
@@ -124,6 +138,7 @@ struct SettingsView: View {
     @State private var backupMessage: String?
     @State private var cameraRecordings: [CameraRecording] = []
     @State private var cameraBusy = false
+    @AppStorage("cameraBLEIdentifier") private var savedBluetoothID = ""
     @StateObject private var bluetooth = BluetoothCameraDiscovery()
     @StateObject private var buildChecker = GitHubBuildChecker()
     @StateObject private var wifiMonitor = WiFiConnectivityMonitor()
@@ -133,6 +148,21 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section("Pripojenie kamery") {
+                Text("1. V Nastaveniach iPhonu sa pripoj k Wi-Fi kamery a vráť sa sem.")
+                Text("2. Povoľ RoadProofly prístup k lokálnej sieti, ak sa iPhone opýta.")
+                Button(cameraBusy ? "Hľadám zariadenie…" : "Vyhľadať zariadenie na aktuálnej Wi-Fi") {
+                    findCameraAddress()
+                }
+                .disabled(cameraBusy)
+                Text(settings.connectionMessage)
+                if !cameraLocalIP.isEmpty {
+                    LabeledContent("Nájdená alebo zadaná IP", value: cameraLocalIP)
+                    Text("Odpovedajúca IP sama nepotvrdzuje, že ide o podporovanú kameru.")
+                }
+                NavigationLink("3. Otvoriť párovanie a album 70mai") { MaiAlbumView() }
+                Text("Album a prenos závisia od konkrétneho modelu a firmvéru. Otváraj ich so zaparkovaným autom.")
+            }
             Section("Prvé nastavenie") {
                 Picker("Režim", selection: $settings.captureMode) {
                     ForEach(CaptureMode.allCases) { mode in
@@ -141,6 +171,18 @@ struct SettingsView: View {
                 }
                 Toggle("Úvodné nastavenie dokončené", isOn: $settings.setupComplete)
             }
+            Section("Moje kamery") {
+                Picker("Aktívna kamera", selection: Binding(get: { settings.cameraProfiles.activeID }, set: settings.selectCamera)) {
+                    ForEach(settings.cameraProfiles.profiles) { profile in Text(profile.name).tag(profile.id) }
+                }
+                Button("Pridať ďalšiu kameru") { newCameraName = ""; addingCamera = true }
+            }.disabled(cameraBusy || store.activeJourneyID != nil)
+            .alert("Nová kamera", isPresented: $addingCamera) {
+                TextField("Názov kamery alebo vozidla", text: $newCameraName)
+                Button("Pridať") { settings.addCamera(newCameraName.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                    .disabled(newCameraName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button("Zrušiť", role: .cancel) {}
+            }
             Section("Palubná kamera") {
                 Picker("Značka", selection: $settings.cameraBrand) {
                     ForEach(CameraCatalog.brands) { brand in
@@ -148,14 +190,6 @@ struct SettingsView: View {
                     }
                 }
                 TextField("Model kamery (voliteľné)", text: $settings.cameraModel)
-                Button("Odpojiť profil kamery a vybrať inú") {
-                    settings.cameraBrand = "Iná"
-                    settings.cameraModel = ""
-                    settings.cameraSSID = ""
-                    settings.cameraManifestURL = ""
-                    cameraLocalIP = ""
-                    settings.connectionMessage = "Profil kamery vymazaný. Pripravené na nové zariadenie."
-                }
                 Text("Podpora videa sa overuje samostatne pre každý model. Dostupnosť značky v zozname neznamená funkčnú integráciu.")
                     .font(.footnote).foregroundStyle(.secondary)
                 TextField("Wi-Fi názov siete (SSID)", text: $settings.cameraSSID)
@@ -197,6 +231,20 @@ struct SettingsView: View {
                         settings.joinCameraWiFi(password: wifiPassword)
                     }
                 }
+                Button("Overiť kameru na aktuálnej Wi-Fi (bez opätovného pripájania)") {
+                    wifiMonitor.stop()
+                    wifiMonitor.start()
+                    let host = cameraLocalIP.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if host.isEmpty {
+                        settings.connectionMessage = "Najprv zadaj lokálnu IP adresu kamery v sekcii Diagnostika protokolu kamery."
+                    } else {
+                        settings.connectionMessage = "Overujem komunikáciu na aktuálnej Wi-Fi bez zmeny pripojenia…"
+                        Task {
+                            await protocolDiagnostics.diagnose(host: host)
+                            settings.connectionMessage = protocolDiagnostics.summary
+                        }
+                    }
+                }
                 Button("Skontrolovať dostupnosť Wi-Fi") {
                     wifiMonitor.stop()
                     wifiMonitor.start()
@@ -232,17 +280,33 @@ struct SettingsView: View {
                     else { serviceDiscovery.start() }
                 }
                 Text(serviceDiscovery.status).font(.footnote).foregroundStyle(.secondary)
-                ForEach(serviceDiscovery.services) { service in
+                ForEach(serviceDiscovery.services.filter {
+                    $0.type == "_rtsp._tcp" || $0.type == "_onvif._tcp" ||
+                    $0.name.localizedCaseInsensitiveContains("camera") ||
+                    $0.name.localizedCaseInsensitiveContains("dashcam")
+                }) { service in
                     VStack(alignment: .leading) {
                         Text(service.name)
                         Text(service.type + " · " + service.domain)
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
+                if serviceDiscovery.scanning && serviceDiscovery.services.allSatisfy({
+                    $0.type != "_rtsp._tcp" && $0.type != "_onvif._tcp" &&
+                    !$0.name.localizedCaseInsensitiveContains("camera") &&
+                    !$0.name.localizedCaseInsensitiveContains("dashcam")
+                }) {
+                    Text("Zatiaľ sa nenašla služba pripomínajúca kameru. Bežné tlačiarne a webové služby sú skryté; niektoré kamery sa cez Bonjour vôbec neoznamujú.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 Text("Hľadanie cez Bonjour funguje iba pre zariadenia, ktoré tieto služby oznamujú. Nejde o zoznam Wi-Fi sietí ani potvrdenie kompatibility videa.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section("Diagnostika protokolu kamery") {
+                Button(cameraBusy ? "Hľadám lokálne zariadenie…" : "Navrhnúť IP adresu z aktuálnej Wi-Fi") {
+                    findCameraAddress()
+                }
+                .disabled(cameraBusy)
                 TextField("Lokálna IP adresa kamery", text: $cameraLocalIP)
                     .keyboardType(.numbersAndPunctuation)
                     .textInputAutocapitalization(.never)
@@ -264,10 +328,19 @@ struct SettingsView: View {
                 Button(bluetooth.scanning ? "Zastaviť hľadanie" : "Vyhľadať Bluetooth LE zariadenia") {
                     if bluetooth.scanning { bluetooth.stop() } else { bluetooth.begin() }
                 }
+                if let id = UUID(uuidString: savedBluetoothID), bluetooth.selected == nil {
+                    Button("Pripojiť uložené Bluetooth zariadenie") {
+                        bluetooth.connect(id)
+                    }
+                }
+                if bluetooth.selected != nil {
+                    Button("Odpojiť Bluetooth zariadenie") { bluetooth.disconnect() }
+                }
                 Text(bluetooth.status).font(.footnote).foregroundStyle(.secondary)
                 ForEach(bluetooth.devices) { device in
                     VStack(alignment: .leading) {
-                        Text(device.name)
+                        Button(device.name) { bluetooth.connect(device.id) }
+                            .disabled(bluetooth.selected != nil)
                         Text("Signál: " + String(device.rssi) + " dBm")
                             .font(.caption).foregroundStyle(.secondary)
                     }
@@ -275,12 +348,22 @@ struct SettingsView: View {
                 Text("iOS nedovoľuje vypísať všetky systémovo spárované zariadenia. Zobrazené sú dostupné Bluetooth LE zariadenia. Ich nájdenie ešte neznamená kompatibilitu ani prístup k videu.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            Section("HTTP rozhranie kamery – pokročilé") {
-                TextField("URL JSON zoznamu nahrávok", text: $settings.cameraManifestURL)
+            Section("Album kamery") {
+                NavigationLink("Spárovať a otvoriť album 70mai") { MaiAlbumView() }
+                Text("Pre modely s lokálnym CGI rozhraním a potvrdením na kamere.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Album BlackVue alebo HTTP zoznam") {
+                Button("Použiť adresu albumu BlackVue") {
+                    let host = cameraLocalIP.isEmpty ? "192.168.8.1" : cameraLocalIP
+                    settings.cameraManifestURL = "http://" + host + "/blackvue_vod.cgi"
+                }.disabled(cameraBusy)
+                TextField("URL zoznamu nahrávok", text: $settings.cameraManifestURL)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .keyboardType(.URL)
                 Button(cameraBusy ? "Načítavam…" : "Overiť a načítať nahrávky") {
                     cameraBusy = true
+                    cameraRecordings = []
                     Task {
                         defer { cameraBusy = false }
                         do {
@@ -295,28 +378,32 @@ struct SettingsView: View {
                     }
                 }
                 .disabled(cameraBusy)
+                Text(settings.connectionMessage).font(.footnote)
                 ForEach(cameraRecordings) { recording in
                     VStack(alignment: .leading) {
                         Text(recording.name ?? recording.id)
-                        Button("Stiahnuť a priradiť k poslednému incidentu") {
-                            guard let incident = store.incidents.first else { return }
-                            cameraBusy = true
-                            Task {
-                                defer { cameraBusy = false }
-                                do {
-                                    let file = try await CameraHTTPService.download(recording)
-                                    defer { try? FileManager.default.removeItem(at: file) }
-                                    try store.attachVideo(from: file, to: incident.id)
-                                    settings.connectionMessage = "Video uložené k incidentu " + incident.id.uuidString
-                                } catch {
-                                    settings.connectionMessage = "Prenos zlyhal: " + error.localizedDescription
+                        Menu("Priradiť video k incidentu") {
+                            ForEach(store.incidents) { incident in
+                                Button(incident.occurredAt.formatted(date: .abbreviated, time: .standard)) {
+                                    cameraBusy = true
+                                    Task {
+                                        defer { cameraBusy = false }
+                                        do {
+                                            let file = try await CameraHTTPService.download(recording)
+                                            defer { try? FileManager.default.removeItem(at: file) }
+                                            try await store.attachVideo(from: file, to: incident.id, recordingStart: recording.startedAt)
+                                            settings.connectionMessage = "Video uložené k incidentu " + incident.id.uuidString
+                                        } catch {
+                                            settings.connectionMessage = "Prenos zlyhal: " + error.localizedDescription
+                                        }
+                                    }
                                 }
                             }
                         }
                         .disabled(cameraBusy || store.incidents.isEmpty)
                     }
                 }
-                Text("Funguje s kamerou alebo adaptérom poskytujúcim kompatibilný JSON manifest. Podpora sa overuje podľa protokolu, nie názvu značky.")
+                Text("BlackVue používa lokálny index blackvue_vod.cgi. Pre ostatné adaptéry zadaj adresu kompatibilného JSON zoznamu.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section("Incidentné klipy") {
@@ -328,6 +415,8 @@ struct SettingsView: View {
             Section("Úložisko a súkromie") {
                 Stepper("Uchovávanie: \(settings.retentionDays) dní", value: $settings.retentionDays, in: 1...365)
                 Toggle("Vyžadovať anonymizáciu pred zdieľaním", isOn: $settings.redactBeforeSharing)
+                Text("Anonymizácia videa zatiaľ nie je dostupná. Ak je prepínač zapnutý, zdieľanie videa je zablokované.")
+                    .font(.footnote).foregroundStyle(.secondary)
                 Toggle("Povoliť mobilné dáta na prenos", isOn: $settings.allowCellularTransfer)
                 Text("Retencia a prenosové pravidlá sú zatiaľ uložené nastavenia; automatické mazanie ani prenos nie sú aktívne.")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -360,7 +449,10 @@ struct SettingsView: View {
         }
         .navigationTitle("Nastavenia")
         .onAppear { wifiMonitor.start() }
-        .onDisappear { wifiMonitor.stop() }
+        .onChange(of: bluetooth.connected) { _, id in
+            if let id { savedBluetoothID = id.uuidString }
+        }
+        .onDisappear { wifiMonitor.stop(); bluetooth.stop(); bluetooth.disconnect() }
         .fileImporter(isPresented: $selectingBackupFolder, allowedContentTypes: [.folder]) { result in
             switch result {
             case .success(let folder):
@@ -375,5 +467,21 @@ struct SettingsView: View {
             }
         }
 
+    }
+
+    private func findCameraAddress() {
+        guard !cameraBusy else { return }
+        cameraBusy = true
+        settings.connectionMessage = "Hľadám HTTP zariadenie na aktuálnej Wi-Fi…"
+        Task {
+            defer { cameraBusy = false }
+            let found = await CameraAddressDiscovery.findRespondingHost()
+            if let found {
+                cameraLocalIP = found
+                settings.connectionMessage = "Na adrese " + found + " odpovedá HTTP zariadenie. Pokračuj do albumu a over párovanie."
+            } else {
+                settings.connectionMessage = "Zariadenie sa na bežných adresách nenašlo. Skontroluj Wi-Fi kamery a povolenie Lokálna sieť; niektoré kamery používajú iný protokol alebo adresu."
+            }
+        }
     }
 }

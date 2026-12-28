@@ -4,6 +4,7 @@ import AVKit
 
 struct IncidentDetailView: View {
     @EnvironmentObject private var store: IncidentStore
+    @EnvironmentObject private var settings: AppSettings
     let incidentID: UUID
 
     @State private var draftNotes = ""
@@ -66,17 +67,21 @@ struct IncidentDetailView: View {
                             }
                         }
                         .disabled(isExporting)
-                        Text("Čas udalosti musíš zatiaľ zadať ručne. Aplikácia nepozná časové zarovnanie kamery.")
+                        Text(incident.cameraEventOffset == nil ? "Zadaj čas udalosti od začiatku videa." : "Čas je predvyplnený podľa hodín kamery. Skontroluj ho podľa obrazu.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     if let exportURL {
                         ShareLink(item: exportURL) {
                             Label("Exportovať pripravený súbor", systemImage: "square.and.arrow.up")
                         }
-                        .disabled(store.activeJourneyID != nil)
+                        .disabled(store.activeJourneyID != nil || (settings.redactBeforeSharing && exportURL.pathExtension.lowercased() != "pdf"))
                         Text(exportURL.lastPathComponent).font(.caption)
                         if store.activeJourneyID != nil {
                             Text("Zdieľanie je počas aktívnej jazdy zablokované.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                        if settings.redactBeforeSharing && exportURL.pathExtension.lowercased() != "pdf" {
+                            Text("Anonymizácia videa ešte nie je dostupná. Zdieľanie videa je preto zablokované; nastavenie môžeš vypnúť, iba ak chceš zdieľať video bez anonymizácie.")
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                     }
@@ -123,7 +128,10 @@ struct IncidentDetailView: View {
             }
         }
         .navigationTitle("Detail incidentu")
-        .onAppear { draftNotes = incident?.notes ?? "" }
+        .onAppear {
+            draftNotes = incident?.notes ?? ""
+            eventOffset = incident?.cameraEventOffset ?? 20
+        }
         .sheet(isPresented: $showVideo) {
             if let incident, let name = incident.videoFileName {
                 EvidencePlayerView(incidentID: incident.id, fileName: name)

@@ -1,60 +1,35 @@
-# RoadProofly
+# RoadProofly pre iPhone
 
-Natívna iOS aplikácia pre evidenciu dopravných incidentov a neskoršiu integráciu autokamier.
+RoadProofly eviduje jazdy a incidenty a umožňuje priradiť video z autokamery. Vyžaduje iOS 17 alebo novší.
 
-## Stav: DEV 0.1 – prvý zdrojový základ (neoverený build)
+## Inštalácia cez Xcode
 
-Implementované v zdrojovom kóde:
-- SwiftUI rozhranie: spustenie/ukončenie jazdy, označenie incidentu, zoznam incidentov.
-- Lokálne ukladanie incidentov do JSON (atomický zápis, ochrana súboru).
-- Jedinečné identifikátory incidentov a jázd, čas, dostupná GPS poloha.
-- Zreteľné označenie, že kamera zatiaľ nie je pripojená a video sa nestiahlo.
+1. Na Macu s Xcode nainštaluj XcodeGen a CocoaPods.
+2. V koreňovom priečinku spusti nasledujúce príkazy.
 
-**Neimplementované:** priama integrácia 70mai, synchronizácia videí, import MP4, automatická detekcia, SHA-256 videa, PDF report, spoľahlivá prevádzka popri Waze a na pozadí. Žiadne z týchto funkcií nepovažujte za hotové.
+```sh
+swift scripts/generate_app_icon.swift RoadProofly/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+xcodegen generate
+pod install --repo-update
+open RoadProofly.xcworkspace
+```
 
-## Ako zostaviť
-1. Na Macu otvoriť Xcode a vytvoriť nový projekt typu iOS App (SwiftUI, Swift).
-2. Do projektu pridať Swift súbory z priečinka `RoadProofly/`. Nahradiť predvolený súbor `App` naším `RoadProoflyApp.swift` (v targete smie byť len jedno `@main`).
-3. V Info nastaveniach targetu pridať `Privacy - Location When In Use Usage Description` (`NSLocationWhenInUseUsageDescription`) napr. „RoadProofly používa polohu na zaznamenanie miesta dopravného incidentu.“
-4. Vybrať iOS deployment target kompatibilný so `ContentUnavailableView` (iOS 17 alebo novší).
-5. Zostaviť a otestovať na iPhone. **Tento kód zatiaľ nebol zostavený ani otestovaný na reálnom iPhone.**
+3. V targete RoadProofly vyber v Signing & Capabilities svoj Apple Developer Team. Ak je identifikátor už obsadený, použi vlastný unikátny Bundle Identifier. Podpisový profil musí podporovať Hotspot Configuration a Access WiFi Information.
+4. Pripoj iPhone, vyber ho ako cieľ a stlač Run. Ak si to iOS vyžiada, povoľ Developer Mode.
 
-## Dokumentácia
-Pozri `docs/ROADPROOFLY_NAVRH_DEV_0.1.md`.
+## Inštalácia cez Sideloadly
 
-## Bezpečnosť
-Počas jazdy nemanipulovať s telefónom. V tejto fáze nejde o aplikáciu garantujúcu uchovanie dôkazov z autokamery.
+V GitHub Actions otvor úspešný beh **iPhone unsigned IPA (Sideloadly)**. Stiahni a rozbaľ artifact **RoadProofly-iPhone-DEV-unsigned-IPA**. Na počítači otvor IPA v Sideloadly, vyber pripojený iPhone a podpíš aplikáciu vlastným Apple účtom. Dostupnosť automatického pripojenia a čítania názvu Wi-Fi závisí od oprávnení výsledného podpisu.
 
-## Ako dnes spustiť DEV aplikáciu
+## Prvá skúška
 
-### Možnosť A: Mac + iPhone (odporúčané pre reálny test)
-1. Stiahnuť repozitár na Mac.
-2. Nainštalovať Xcode z Mac App Store a XcodeGen (napr. `brew install xcodegen`).
-3. V priečinku projektu spustiť `xcodegen generate`.
-4. Otvoriť `RoadProofly.xcodeproj` v Xcode.
-5. Pre target RoadProofly zapnúť **Signing & Capabilities → Automatically manage signing**, vybrať vlastný Apple Team a vypnúť projektové nastavenie `CODE_SIGNING_ALLOWED=NO` pre lokálny device build.
-6. Pripojiť iPhone, vybrať ho ako cieľ a stlačiť Run. Pri prvom teste môže byť potrebné povoliť Developer Mode a dôverovať vývojárovi.
-7. Pri štarte povoliť polohu. Testovať len na bezpečnom mieste, nie počas vedenia vozidla.
+Na zaparkovanom vozidle spusti jazdu, označ incident a jazdu ukonči. Otvor incident, priraď MP4 zo Súborov a po opätovnom spustení skontroluj incident aj video. Pre spojenie s kamerou sa pripoj na jej Wi-Fi a povoľ aplikácii lokálnu sieť. Živý obraz vyžaduje dostupnú adresu streamu podporovanú konkrétnou kamerou. Zhoda názvu siete sama nepotvrdzuje prehrávanie.
 
-Na lokálne testovanie s bezplatným Apple ID môže stačiť osobný vývojársky tím v Xcode; dostupnosť a obmedzenia podpisovania určuje Apple. Distribúcia cez TestFlight typicky vyžaduje platené členstvo Apple Developer Program.
+## Priamy prenos z kamery
 
-### Možnosť B: Mac + iOS simulátor
-1. Otvoriť kartu GitHub **Actions → iOS build**.
-2. Po úspešnom builde stiahnuť artifact **RoadProofly-Simulator-DEV**.
-3. Rozbaliť `RoadProofly.app` a nainštalovať do spusteného iOS simulátora:
-   `xcrun simctl install booted RoadProofly.app`
-4. Spustiť aplikáciu cez ikonu v simulátore.
+- **70mai CGI s potvrdením na kamere.** Na zaparkovanom vozidle pripoj iPhone k Wi-Fi kamery a povoľ lokálnu sieť. V Nastaveniach RoadProofly otvor **Spárovať a otvoriť album 70mai**, skontroluj IP adresu a potvrď párovanie fyzickým tlačidlom kamery. Pri ďalšom pripojení možno použiť párovanie z Kľúčenky. Album môže počas čítania pozastaviť nahrávanie. Po výpadku siete skontroluj stav nahrávania na kamere. Vyber video a incident, ku ktorému sa má originál uložiť. Aplikácia kontroluje počet prenesených bajtov voči údaju z kamery.
+- **BlackVue s lokálnym indexom.** V časti **Album BlackVue alebo HTTP zoznam** vyber adresu albumu, prípadne oprav IP adresu podľa kamery. Načítaj nahrávky a priraď vybraný súbor k incidentu.
+- **Živý obraz.** Na karte Jazda otvor živý obraz a zadaj lokálnu adresu RTSP, HLS alebo MJPEG uvedenú pre konkrétny model.
+- **Kompatibilita.** Sprístupnené protokoly závisia od modelu a firmvéru. Komunikácia s fyzickou 70mai M310 Plus 3K ani s konkrétnou BlackVue zatiaľ nebola v tomto projekte potvrdená.
 
-**Upozornenie:** balík pre simulátor nemožno nainštalovať priamo na fyzický iPhone. Workflow nevytvára podpísané IPA.
-
-### Možnosť C: Len Windows
-Zdrojový kód a GitHub Actions možno spravovať z Windows, ale natívne zostavenie a podpisovanie aplikácie pre fyzický iPhone vyžaduje macOS/Xcode alebo vhodnú vzdialenú Mac build službu. Bez podpisu nie je možné sľúbiť funkčné IPA.
-
-## Čo testovať ako prvé
-- Spustiť jazdu, označiť incident, ukončiť jazdu.
-- Overiť, že sa incident zobrazí v histórii a zostane po reštarte aplikácie.
-- Priradiť MP4 cez výber súboru a skontrolovať stav „Video priradené“.
-- Otestovať import toho istého videa opakovane.
-- Otestovať bez GPS a bez pripojenej kamery.
-
-**Bezpečnostná poznámka:** v tejto fáze ide o lokálny DEV prototyp, nie o certifikovaný systém na uchovávanie dôkazov.
+Referencie pre lokálne rozhrania: [70mai CGI](https://github.com/trunone/70mai_dashcam) a [BlackVue VOD](https://github.com/PhilRW/blackvue-download).

@@ -13,9 +13,19 @@ targets:
     platform: iOS
     sources:
       - path: RoadProofly
+    entitlements:
+      path: RoadProofly/RoadProofly.entitlements
+      properties:
+        com.apple.developer.networking.HotspotConfiguration: true
+        com.apple.developer.networking.wifi-info: true
     info:
       path: RoadProofly/Info.plist
       properties:
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSBluetoothAlwaysUsageDescription: "RoadProofly používa Bluetooth na vyhľadávanie kompatibilných palubných kamier."
+        NSLocalNetworkUsageDescription: "RoadProofly potrebuje lokálnu sieť na komunikáciu s kamerou."
+        NSLocationWhenInUseUsageDescription: "RoadProofly používa polohu na zaznamenanie miesta dopravného incidentu."
         NSBonjourServices:
           - "_rtsp._tcp"
           - "_http._tcp"
@@ -25,16 +35,11 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: sk.b3d.roadproofly
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking: YES
-        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "RoadProofly používa Bluetooth na vyhľadávanie kompatibilných palubných kamier."
-        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "RoadProofly potrebuje lokálnu sieť na komunikáciu s kamerou."
-        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "RoadProofly používa polohu na zaznamenanie miesta dopravného incidentu."
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         SWIFT_EMIT_LOC_STRINGS: YES
         ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        CODE_SIGNING_ALLOWED: NO
   RoadProoflyTests:
     type: bundle.unit-test
     platform: iOS
@@ -45,4 +50,11 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        CODE_SIGNING_ALLOWED: NO
+schemes:
+  RoadProofly:
+    build:
+      targets:
+        RoadProofly: all
+    test:
+      targets:
+        - RoadProoflyTests

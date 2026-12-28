@@ -1,17 +1,32 @@
 name: iOS build
 on:
+  pull_request:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS simulator host
+        type: choice
+        options:
+          - macos-15
+          - macos-15-intel
+        default: macos-15
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
         run: brew install xcodegen
+      - name: Generate app icon
+        run: swift scripts/generate_app_icon.swift RoadProofly/Assets.xcassets/AppIcon.appiconset/AppIcon.png
       - name: Generate project
         run: xcodegen generate
-      - name: Build for iOS simulator
-        run: xcodebuild -project RoadProofly.xcodeproj -scheme RoadProofly -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Install playback dependency
+        run: pod install --repo-update
+      - name: Test on iPhone simulator
+        run: |
+          simulator=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for runtime,devices in json.load(sys.stdin)["devices"].items() if ".iOS-" in runtime for d in devices if d["name"].startswith("iPhone")))')
+          xcodebuild -workspace RoadProofly.xcworkspace -scheme RoadProofly -configuration Debug -destination "id=$simulator" -parallel-testing-enabled NO -derivedDataPath build CODE_SIGNING_ALLOWED=NO test
       - name: Package simulator app
         run: |
           cd build/Build/Products/Debug-iphonesimulator
