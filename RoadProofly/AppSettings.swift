@@ -288,6 +288,20 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section("Diagnostika protokolu kamery") {
+                Button(cameraBusy ? "Hľadám lokálne zariadenie…" : "Navrhnúť IP adresu z aktuálnej Wi-Fi") {
+                    cameraBusy = true
+                    Task {
+                        let found = await CameraAddressDiscovery.findRespondingHost()
+                        cameraBusy = false
+                        if let found {
+                            cameraLocalIP = found
+                            settings.connectionMessage = "Na adrese " + found + " odpovedá HTTP zariadenie. Over, či je to kamera; zatiaľ nejde o potvrdené spojenie s kamerou."
+                        } else {
+                            settings.connectionMessage = "Na bežných adresách aktuálnej Wi-Fi sa HTTP zariadenie nenašlo. Kamera môže používať iný protokol."
+                        }
+                    }
+                }
+                .disabled(cameraBusy)
                 TextField("Lokálna IP adresa kamery", text: $cameraLocalIP)
                     .keyboardType(.numbersAndPunctuation)
                     .textInputAutocapitalization(.never)
