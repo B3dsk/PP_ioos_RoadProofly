@@ -17,7 +17,7 @@ struct MaiAlbumView: View {
             Section("Párovanie cez Wi-Fi") {
                 TextField("IP adresa kamery", text: $address)
                     .keyboardType(.decimalPad).disabled(busy || token != nil)
-                Text("Pripoj iPhone k Wi-Fi kamery. Po spustení párovania potvrď požiadavku tlačidlom na kamere.")
+                Text("Pripoj iPhone k Wi-Fi kamery a zadaj jej skutočnú lokálnu IP adresu. Aplikácia nesmie predpokladať rovnakú adresu pre všetky modely. Pri párovaní potvrď požiadavku na kamere.")
                 if hasSavedPairing && token == nil {
                     Button("Pripojiť spárovanú kameru") {
                         perform {
@@ -77,7 +77,7 @@ struct MaiAlbumView: View {
         }
         .navigationTitle("Album 70mai")
         .navigationBarBackButtonHidden(busy)
-        .onAppear { address = savedHost.isEmpty ? "192.168.0.1" : savedHost }
+        .onAppear { address = savedHost }
         .onChange(of: address, initial: true) { _, host in
             hasSavedPairing = (try? MaiPairingStore.read(settings.cameraProfiles.pairingAccount(host: host))) != nil
         }
