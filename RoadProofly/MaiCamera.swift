@@ -110,15 +110,19 @@ struct MaiCamera {
     }
 
     private func withAlbum<T>(_ token: String, operation: () async throws -> T) async throws -> T {
+        // Only attempt to restore recording mode after album access was granted.
+        try await album(true, token)
         do {
-            try await album(true, token)
             let result = try await operation()
             try await album(false, token)
             return result
         } catch {
             let original = error
-            do { try await album(false, token) }
-            catch { throw Failure("Spojenie s albumom sa prerušilo. Skontroluj na kamere, či znovu nahráva.") }
+            do {
+                try await album(false, token)
+            } catch {
+                throw Failure("Album sa nepodarilo zatvoriť. Skontroluj na kamere, či znovu nahráva. Pôvodná chyba: " + original.localizedDescription)
+            }
             throw original
         }
     }
