@@ -1,5 +1,6 @@
 name: iOS build
 on:
+  pull_request:
   workflow_dispatch:
     inputs:
       runner:
@@ -11,7 +12,7 @@ on:
         default: macos-15
 jobs:
   build:
-    runs-on: ${{ inputs.runner }}
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen

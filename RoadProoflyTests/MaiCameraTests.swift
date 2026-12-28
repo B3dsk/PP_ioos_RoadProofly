@@ -33,7 +33,6 @@ final class MaiCameraTests: XCTestCase {
             ("UserconfirmByBanya.cgi", ["ResultCode": 0, "Result": ["Token":"confirmed"]]),
             ("client.cgi", ok), ("setaccessalbum.cgi", ok),
             ("getfilecount.cgi", ["ResultCode":0,"Result":[["type":0,"count":1]]]),
-            ("setaccessalbum.cgi", ok),
             ("getfilelist.cgi", ["ResultCode":0,"Result":[["path":"sd/Normal/Front","name":"video.mp4","size":"42"]]]),
             ("setaccessalbum.cgi", ok)
         ]
@@ -43,6 +42,25 @@ final class MaiCameraTests: XCTestCase {
         XCTAssertEqual(movies.map(\.url.absoluteString), ["http://192.168.0.1/sd/Normal/Front/video.mp4"])
         XCTAssertEqual(movies.first?.size, 42)
         XCTAssertTrue(CameraReply.replies.isEmpty)
+    }
+
+    func testAlbumCloseFailureDoesNotReportSuccessOrRetryClose() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [CameraReply.self]
+        let camera = try MaiCamera(host: "192.168.0.1", clientIP: "192.168.0.7", configuration: config)
+        defer { camera.close() }
+        CameraReply.replies = [
+            ("setaccessalbum.cgi", ["ResultCode": 0]),
+            ("getfilecount.cgi", ["ResultCode": 0, "Result": []]),
+            ("setaccessalbum.cgi", ["ResultCode": -1])
+        ]
+        do {
+            _ = try await camera.list(token: "confirmed")
+            XCTFail("Album close failure must not be reported as success")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("Skontroluj na kamere"))
+            XCTAssertTrue(CameraReply.replies.isEmpty)
+        }
     }
 
     func testRejectedPairingStopsBeforeRegistration() async throws {
