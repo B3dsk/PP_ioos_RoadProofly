@@ -69,16 +69,28 @@ struct MaiCamera {
         parts.percentEncodedQuery = parameters + "&-signkey=" + signature
         var signedRequest = URLRequest(url: parts.url!)
         signedRequest.timeoutInterval = 18
-        let (data, response) = try await session.data(for: signedRequest)
-        guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 2_000_000 else {
-            throw Failure("Kamera nevrátila platnú HTTP odpoveď.")
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: signedRequest)
+        } catch {
+            let detail = error as NSError
+            throw Failure("Spojenie s \(base.host ?? "kamerou") zlyhalo pri \(endpoint). \(detail.localizedDescription) (\(detail.domain), kód \(detail.code)). Skontroluj povolenie Lokálna sieť a IP adresu kamery.")
         }
+        guard let http = response as? HTTPURLResponse else { throw Failure("Zariadenie nevrátilo HTTP odpoveď pri \(endpoint).") }
+        guard http.statusCode == 200 else { throw Failure("Zariadenie odmietlo \(endpoint): HTTP \(http.statusCode). Podpora tohto rozhrania pre kameru nie je potvrdená.") }
+        guard data.count <= 2_000_000 else { throw Failure("Odpoveď kamery pri \(endpoint) je príliš veľká.") }
         if String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "success" {
             return ["ResultCode": 0]
         }
-        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let code = object["ResultCode"] ?? object["status"] ?? object["Result"],
-              String(describing: code) == "0" else { throw Failure("Kamera odmietla požiadavku " + endpoint + ".") }
+        guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let code = object["ResultCode"] ?? object["status"] ?? object["Result"] else {
+            throw Failure("Zariadenie vrátilo pri \(endpoint) neznámu odpoveď. Podpora tohto modelu nie je potvrdená.")
+        }
+        guard String(describing: code) == "0" else {
+            let numericCode = (code as? NSNumber)?.stringValue ?? Int(String(describing: code)).map { String($0) }
+            throw Failure("Kamera odmietla \(endpoint)" + (numericCode.map { " (kód \($0))" } ?? "") + ".")
+        }
         return object
     }
 

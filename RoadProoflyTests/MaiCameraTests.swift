@@ -73,6 +73,10 @@ final class MaiCameraTests: XCTestCase {
             ("UserconfirmByBanya.cgi", ["ResultCode":-1])
         ]
         do { _ = try await camera.pair(); XCTFail("Unconfirmed client accepted") }
-        catch is MaiCamera.Failure { XCTAssertTrue(CameraReply.replies.isEmpty) }
+        catch let error as MaiCamera.Failure {
+            XCTAssertTrue(CameraReply.replies.isEmpty)
+            XCTAssertTrue(error.localizedDescription.contains("UserconfirmByBanya.cgi"))
+            XCTAssertTrue(error.localizedDescription.contains("-1"))
+        }
     }
 }
