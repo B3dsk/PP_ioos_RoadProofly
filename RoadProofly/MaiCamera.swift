@@ -20,8 +20,12 @@ struct MaiMovie: Identifiable {
 struct MaiCamera {
     struct Failure: LocalizedError {
         let message: String
+        let cameraCode: Int?
         var errorDescription: String? { message }
-        init(_ message: String) { self.message = message }
+        init(_ message: String, cameraCode: Int? = nil) {
+            self.message = message
+            self.cameraCode = cameraCode
+        }
     }
 
     private let base: URL
@@ -89,7 +93,7 @@ struct MaiCamera {
         }
         guard String(describing: code) == "0" else {
             let numericCode = (code as? NSNumber)?.stringValue ?? Int(String(describing: code)).map { String($0) }
-            throw Failure("Kamera odmietla \(endpoint)" + (numericCode.map { " (kód \($0))" } ?? "") + ".")
+            throw Failure("Kamera odmietla \(endpoint)" + (numericCode.map { " (kód \($0))" } ?? "") + ".", cameraCode: numericCode.flatMap(Int.init))
         }
         return object
     }
@@ -106,7 +110,19 @@ struct MaiCamera {
         guard let token = fields["Token"] as? String, !token.isEmpty, let rawTime = fields["timestamp"],
               let time = UInt64(String(describing: rawTime)) else { throw Failure("Kamera nevrátila údaje pre párovanie.") }
         let stamp = String(time)
-        let confirm = try await request("UserconfirmByBanya.cgi", parameters: "&-timestamp=" + stamp, signatureInput: stamp + salt)
+        // Some devices return a pending status until the user presses the camera's button.
+        // Never register the client unless the camera confirms the pairing request.
+        let deadline = Date().addingTimeInterval(30)
+        var confirmation: [String: Any]?
+        while confirmation == nil {
+            do {
+                confirmation = try await request("UserconfirmByBanya.cgi", parameters: "&-timestamp=" + stamp, signatureInput: stamp + salt)
+            } catch let failure as Failure where failure.cameraCode == -6674 {
+                guard Date() < deadline else { throw Failure("Kamera nepotvrdila párovanie v časovom limite. Skús to znova a potvrď prístup na kamere.") }
+                try await Task.sleep(nanoseconds: 500_000_000)
+            }
+        }
+        guard let confirm = confirmation else { throw Failure("Kamera nepotvrdila párovanie.") }
         let confirmed = confirm["Result"] as? [String: Any] ?? confirm
         let active = confirmed["Token"] as? String ?? token
         try await register(token: active)

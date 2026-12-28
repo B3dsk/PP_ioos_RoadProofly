@@ -79,4 +79,20 @@ final class MaiCameraTests: XCTestCase {
             XCTAssertTrue(error.localizedDescription.contains("-1"))
         }
     }
+
+    func testPairingWaitsForPhysicalConfirmationBeforeRegistering() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [CameraReply.self]
+        let camera = try MaiCamera(host: "192.168.0.1", clientIP: "192.168.0.7", configuration: config)
+        defer { camera.close() }
+        CameraReply.replies = [
+            ("BindByBanya.cgi", ["ResultCode": 0, "Result": ["Token": "temporary", "timestamp": "1234"]]),
+            ("UserconfirmByBanya.cgi", ["ResultCode": -6674]),
+            ("UserconfirmByBanya.cgi", ["ResultCode": 0, "Result": ["Token": "confirmed"]]),
+            ("client.cgi", ["ResultCode": 0])
+        ]
+        let token = try await camera.pair()
+        XCTAssertEqual(token, "confirmed")
+        XCTAssertTrue(CameraReply.replies.isEmpty)
+    }
 }
