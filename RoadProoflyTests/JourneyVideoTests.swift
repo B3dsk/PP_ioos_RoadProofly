@@ -4,6 +4,18 @@ import PDFKit
 @testable import RoadProofly
 
 final class JourneyVideoTests: XCTestCase {
+    @MainActor
+    func testFailedStorageDoesNotShowAnActiveJourney() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data("not a directory".utf8).write(to: root)
+        let store = IncidentStore(directory: root)
+        store.startJourney()
+        XCTAssertNil(store.activeJourneyID)
+        XCTAssertTrue(store.journeys.isEmpty)
+        XCTAssertNotNil(store.storageError)
+    }
+
     func testChooseCameraSegmentAcrossMidnight() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

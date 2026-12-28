@@ -8,6 +8,13 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     @Published private(set) var locationError: String?
 
     private let manager = CLLocationManager()
+    private var trackingRequested = false
+
+    var currentLocation: CLLocation? {
+        guard trackingRequested, let location = lastLocation,
+              abs(location.timestamp.timeIntervalSinceNow) <= 30 else { return nil }
+        return location
+    }
 
     override init() {
         super.init()
@@ -21,6 +28,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     }
 
     func start() {
+        trackingRequested = true
+        lastLocation = nil
         guard manager.authorizationStatus == .authorizedWhenInUse ||
               manager.authorizationStatus == .authorizedAlways else {
             requestPermission()
@@ -30,18 +39,24 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     }
 
     func stop() {
+        trackingRequested = false
         manager.stopUpdatingLocation()
+        lastLocation = nil
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         authorization = manager.authorizationStatus
-        if authorization == .authorizedWhenInUse || authorization == .authorizedAlways {
+        if trackingRequested && (authorization == .authorizedWhenInUse || authorization == .authorizedAlways) {
             manager.startUpdatingLocation()
         }
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        lastLocation = locations.last
+        guard trackingRequested, let location = locations.last,
+              location.horizontalAccuracy >= 0,
+              abs(location.timestamp.timeIntervalSinceNow) <= 30 else { return }
+        lastLocation = location
+        locationError = nil
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {

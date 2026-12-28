@@ -4,6 +4,7 @@ import AVKit
 
 struct IncidentDetailView: View {
     @EnvironmentObject private var store: IncidentStore
+    @EnvironmentObject private var settings: AppSettings
     let incidentID: UUID
 
     @State private var draftNotes = ""
@@ -73,10 +74,14 @@ struct IncidentDetailView: View {
                         ShareLink(item: exportURL) {
                             Label("Exportovať pripravený súbor", systemImage: "square.and.arrow.up")
                         }
-                        .disabled(store.activeJourneyID != nil)
+                        .disabled(store.activeJourneyID != nil || (settings.redactBeforeSharing && exportURL.pathExtension.lowercased() != "pdf"))
                         Text(exportURL.lastPathComponent).font(.caption)
                         if store.activeJourneyID != nil {
                             Text("Zdieľanie je počas aktívnej jazdy zablokované.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                        if settings.redactBeforeSharing && exportURL.pathExtension.lowercased() != "pdf" {
+                            Text("Anonymizácia videa ešte nie je dostupná. Zdieľanie videa je preto zablokované; nastavenie môžeš vypnúť, iba ak chceš zdieľať video bez anonymizácie.")
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                     }

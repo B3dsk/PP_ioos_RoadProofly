@@ -37,12 +37,16 @@ struct ContentView: View {
                                 Button(isDriving ? "Ukončiť jazdu" : "Spustiť jazdu") {
                                     if isDriving {
                                         store.stopJourney()
-                                        location.stop()
-                                        motion.stop()
+                                        if store.activeJourneyID == nil {
+                                            location.stop()
+                                            motion.stop()
+                                        }
                                     } else {
                                         store.startJourney()
-                                        location.start()
-                                        if settings.captureMode == CaptureMode.combined.rawValue { motion.start() }
+                                        if store.activeJourneyID != nil {
+                                            location.start()
+                                            if settings.captureMode == CaptureMode.combined.rawValue { motion.start() }
+                                        }
                                     }
                                 }
                                 .buttonStyle(.borderedProminent)
@@ -52,7 +56,7 @@ struct ContentView: View {
                         }
 
                         Button {
-                            store.markIncident(location: location.lastLocation, secondsBefore: settings.secondsBefore, secondsAfter: settings.secondsAfter)
+                            store.markIncident(location: location.currentLocation, secondsBefore: settings.secondsBefore, secondsAfter: settings.secondsAfter)
                         } label: {
                             Label("OZNAČIŤ INCIDENT", systemImage: "exclamationmark.triangle.fill")
                                 .font(.title3.bold())
@@ -68,7 +72,7 @@ struct ContentView: View {
                                 Text("Automatické vyhodnotenie je experimentálne a môže byť nepresné.")
                                     .font(.footnote).foregroundStyle(.secondary)
                                 Button("Potvrdiť a uložiť incident") {
-                                    store.markIncident(location: location.lastLocation, secondsBefore: settings.secondsBefore, secondsAfter: settings.secondsAfter)
+                                    store.markIncident(location: location.currentLocation, secondsBefore: settings.secondsBefore, secondsAfter: settings.secondsAfter)
                                     motion.dismissCandidate()
                                 }
                                 Button("Ignorovať") { motion.dismissCandidate() }
@@ -83,7 +87,7 @@ struct ContentView: View {
                         .buttonStyle(.bordered)
                         GroupBox("Stav") {
                             VStack(alignment: .leading, spacing: 8) {
-                                Label(location.lastLocation == nil ? "GPS: bez aktuálnej polohy" : "GPS: poloha dostupná",
+                                Label(location.currentLocation == nil ? "GPS: bez aktuálnej polohy" : "GPS: poloha dostupná",
                                       systemImage: "location")
                                 Label("Kamera: " + settings.connectionMessage, systemImage: "wifi")
                                 Label("Incidenty: \(store.incidents.count)", systemImage: "tray.full")
@@ -97,7 +101,7 @@ struct ContentView: View {
                         if let error = location.locationError {
                             Text("GPS: \(error)").foregroundStyle(.secondary)
                         }
-                        Text("Upozornenie: funkcie na pozadí a 70mai zatiaľ nie sú implementované. Počas jazdy nemanipulujte s telefónom.")
+                        Text("Automatické získanie videa a fungovanie na pozadí nie sú overené. Prístup ku kamere závisí od modelu. Počas jazdy nemanipulujte s telefónom.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }

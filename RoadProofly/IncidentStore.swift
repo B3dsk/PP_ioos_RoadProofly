@@ -77,19 +77,27 @@ final class IncidentStore: ObservableObject {
 
     func startJourney() {
         guard activeJourneyID == nil else { return }
+        guard !loadFailed else { return }
         let journey = RoadJourney(id: UUID(), startedAt: Date(), endedAt: nil)
         journeys.insert(journey, at: 0)
         activeJourneyID = journey.id
-        persist()
+        if !persist() {
+            journeys.removeFirst()
+            activeJourneyID = nil
+        }
     }
 
     func stopJourney() {
         guard let id = activeJourneyID else { return }
+        let previous = journeys
         if let index = journeys.firstIndex(where: { $0.id == id }) {
             journeys[index].endedAt = Date()
         }
         activeJourneyID = nil
-        persist()
+        if !persist() {
+            journeys = previous
+            activeJourneyID = id
+        }
     }
 
     /// Explicit DEV cleanup. Protected incidents require unprotecting first.
@@ -117,21 +125,23 @@ final class IncidentStore: ObservableObject {
 
     func updateProtection(_ protected: Bool, incidentID: UUID) {
         guard let index = incidents.firstIndex(where: { $0.id == incidentID }) else { return }
+        let previous = incidents[index].isProtected
         incidents[index].isProtected = protected
-        persist()
+        if !persist() { incidents[index].isProtected = previous }
     }
 
     func updateNotes(_ notes: String, incidentID: UUID) {
         guard let index = incidents.firstIndex(where: { $0.id == incidentID }) else { return }
+        let previous = incidents[index].notes
         incidents[index].notes = notes
-        persist()
+        if !persist() { incidents[index].notes = previous }
     }
 
     func markIncident(location: CLLocation?, secondsBefore: Int = 20, secondsAfter: Int = 20) {
-        guard let journeyID = activeJourneyID else { return }
+        guard !loadFailed, let journeyID = activeJourneyID else { return }
         let incident = RoadIncident(journeyID: journeyID, location: location, secondsBefore: secondsBefore, secondsAfter: secondsAfter)
         incidents.insert(incident, at: 0)
-        persist()
+        if !persist() { incidents.removeFirst() }
     }
 
     func attachVideo(from source: URL, to incidentID: UUID, recordingStart: Date? = nil) async throws {
@@ -187,14 +197,17 @@ final class IncidentStore: ObservableObject {
         }
     }
 
-    private func persist() {
-        guard !loadFailed else { return }
+    @discardableResult
+    private func persist() -> Bool {
+        guard !loadFailed else { return false }
         do {
             let data = try JSONEncoder().encode(RoadStoreSnapshot(incidents: incidents, journeys: journeys))
             try data.write(to: fileURL, options: [.atomic, .completeFileProtectionUnlessOpen])
             storageError = nil
+            return true
         } catch {
             storageError = "Incident sa nepodarilo bezpečne uložiť: \(error.localizedDescription)"
+            return false
         }
     }
 }

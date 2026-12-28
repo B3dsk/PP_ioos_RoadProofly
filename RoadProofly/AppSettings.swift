@@ -148,6 +148,21 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section("Pripojenie kamery") {
+                Text("1. V Nastaveniach iPhonu sa pripoj k Wi-Fi kamery a vráť sa sem.")
+                Text("2. Povoľ RoadProofly prístup k lokálnej sieti, ak sa iPhone opýta.")
+                Button(cameraBusy ? "Hľadám zariadenie…" : "Vyhľadať zariadenie na aktuálnej Wi-Fi") {
+                    findCameraAddress()
+                }
+                .disabled(cameraBusy)
+                Text(settings.connectionMessage)
+                if !cameraLocalIP.isEmpty {
+                    LabeledContent("Nájdená alebo zadaná IP", value: cameraLocalIP)
+                    Text("Odpovedajúca IP sama nepotvrdzuje, že ide o podporovanú kameru.")
+                }
+                NavigationLink("3. Otvoriť párovanie a album 70mai") { MaiAlbumView() }
+                Text("Album a prenos závisia od konkrétneho modelu a firmvéru. Otváraj ich so zaparkovaným autom.")
+            }
             Section("Prvé nastavenie") {
                 Picker("Režim", selection: $settings.captureMode) {
                     ForEach(CaptureMode.allCases) { mode in
@@ -289,17 +304,7 @@ struct SettingsView: View {
             }
             Section("Diagnostika protokolu kamery") {
                 Button(cameraBusy ? "Hľadám lokálne zariadenie…" : "Navrhnúť IP adresu z aktuálnej Wi-Fi") {
-                    cameraBusy = true
-                    Task {
-                        let found = await CameraAddressDiscovery.findRespondingHost()
-                        cameraBusy = false
-                        if let found {
-                            cameraLocalIP = found
-                            settings.connectionMessage = "Na adrese " + found + " odpovedá HTTP zariadenie. Over, či je to kamera; zatiaľ nejde o potvrdené spojenie s kamerou."
-                        } else {
-                            settings.connectionMessage = "Na bežných adresách aktuálnej Wi-Fi sa HTTP zariadenie nenašlo. Kamera môže používať iný protokol."
-                        }
-                    }
+                    findCameraAddress()
                 }
                 .disabled(cameraBusy)
                 TextField("Lokálna IP adresa kamery", text: $cameraLocalIP)
@@ -410,6 +415,8 @@ struct SettingsView: View {
             Section("Úložisko a súkromie") {
                 Stepper("Uchovávanie: \(settings.retentionDays) dní", value: $settings.retentionDays, in: 1...365)
                 Toggle("Vyžadovať anonymizáciu pred zdieľaním", isOn: $settings.redactBeforeSharing)
+                Text("Anonymizácia videa zatiaľ nie je dostupná. Ak je prepínač zapnutý, zdieľanie videa je zablokované.")
+                    .font(.footnote).foregroundStyle(.secondary)
                 Toggle("Povoliť mobilné dáta na prenos", isOn: $settings.allowCellularTransfer)
                 Text("Retencia a prenosové pravidlá sú zatiaľ uložené nastavenia; automatické mazanie ani prenos nie sú aktívne.")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -460,5 +467,21 @@ struct SettingsView: View {
             }
         }
 
+    }
+
+    private func findCameraAddress() {
+        guard !cameraBusy else { return }
+        cameraBusy = true
+        settings.connectionMessage = "Hľadám HTTP zariadenie na aktuálnej Wi-Fi…"
+        Task {
+            defer { cameraBusy = false }
+            let found = await CameraAddressDiscovery.findRespondingHost()
+            if let found {
+                cameraLocalIP = found
+                settings.connectionMessage = "Na adrese " + found + " odpovedá HTTP zariadenie. Pokračuj do albumu a over párovanie."
+            } else {
+                settings.connectionMessage = "Zariadenie sa na bežných adresách nenašlo. Skontroluj Wi-Fi kamery a povolenie Lokálna sieť; niektoré kamery používajú iný protokol alebo adresu."
+            }
+        }
     }
 }

@@ -28,15 +28,15 @@ enum CameraAddressDiscovery {
         return Array(NSOrderedSet(array: addresses)) as? [String] ?? addresses
     }
 
-    static func findRespondingHost() async -> String? {
-        let config = URLSessionConfiguration.ephemeral
+    static func findRespondingHost(hosts: [String]? = nil, configuration: URLSessionConfiguration? = nil) async -> String? {
+        let config = configuration ?? URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 2
         config.timeoutIntervalForResource = 2
         config.waitsForConnectivity = false
         config.allowsCellularAccess = false
         let session = URLSession(configuration: config)
         defer { session.invalidateAndCancel() }
-        for host in candidates() {
+        for host in hosts ?? candidates() {
             guard let url = URL(string: "http://" + host + "/") else { continue }
             var request = URLRequest(url: url)
             request.httpMethod = "HEAD"
@@ -44,7 +44,15 @@ enum CameraAddressDiscovery {
             do {
                 let (_, response) = try await session.data(for: request)
                 if response is HTTPURLResponse { return host }
-            } catch { continue }
+            } catch {
+                // Some embedded servers do not implement HEAD at all.
+                request.httpMethod = "GET"
+                request.setValue("bytes=0-1023", forHTTPHeaderField: "Range")
+                do {
+                    let (_, response) = try await session.data(for: request)
+                    if response is HTTPURLResponse { return host }
+                } catch { continue }
+            }
         }
         return nil
     }
